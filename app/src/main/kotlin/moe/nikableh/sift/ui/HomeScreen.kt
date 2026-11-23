@@ -9,7 +9,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -595,8 +594,6 @@ private fun OrderButtons(vm: SiftViewModel) {
                 checked = vm.order == value,
                 onCheckedChange = { vm.changeOrder(value) },
                 modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
-                // outline rather than the outlined default outlineVariant, so each option reaches 3:1 on the card
-                border = if (vm.order == value) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 shapes = when (i) {
                     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
                     options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
