@@ -522,7 +522,7 @@ private fun Photo(
                     // The 48dp touch height would put 12dp more between rows
                     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                         for (dest in assigned) {
-                            FolderPill(Store.labelFor(dest), vm.dests.indexOfFirst { it.path == dest }) {
+                            FolderPill(Store.labelFor(dest), vm.colorOf(dest)) {
                                 if (vm.unassign(dest)) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             }
                         }
@@ -854,26 +854,32 @@ private fun Panel(vm: SiftViewModel, landscape: Boolean, modifier: Modifier) {
     }
 }
 
+/** Columns of the folder buttons for [n] folders. Destinations lays its grid out the same way in portrait. */
+fun folderColumns(n: Int, fontScale: Float, landscape: Boolean): Int = when {
+    landscape -> if (n <= 5) 1 else 2
+    n <= 3 -> n
+    n == 4 -> 2
+    n <= 6 || n == 9 -> 3
+    // A quarter of a phone holds about four letters at a large font size
+    fontScale >= 1.5f -> 3
+    else -> 4
+}.coerceAtLeast(1)
+
+/** Rows grow with the font size, or a large font leaves no room for the label under the count. */
+fun folderRowHeight(fontScale: Float): Dp = ButtonDefaults.MediumContainerHeight * fontScale.coerceAtLeast(1f).pow(0.8f)
+
+val FolderGridGap = 8.dp
+
 /** Folder buttons keep a fixed position per folder, so the thumb learns where each one is. */
 @Composable
 private fun FolderGrid(vm: SiftViewModel, landscape: Boolean) {
     val dests = vm.dests
     val n = dests.size
     val fontScale = LocalDensity.current.fontScale
-    val cols = when {
-        landscape -> if (n <= 5) 1 else 2
-        n <= 3 -> n
-        n == 4 -> 2
-        n <= 6 || n == 9 -> 3
-        // A quarter of a phone holds about four letters at a large font size
-        fontScale >= 1.5f -> 3
-        else -> 4
-    }.coerceAtLeast(1)
+    val cols = folderColumns(n, fontScale, landscape)
     val rows = ceil(n / cols.toFloat()).toInt()
-    // Rows grow with the font size, or a large font leaves no room for the label under the count
-    val grow = fontScale.coerceAtLeast(1f).pow(0.8f)
-    val rowHeight: Dp = ButtonDefaults.MediumContainerHeight * grow
-    val gap = 8.dp
+    val rowHeight = folderRowHeight(fontScale)
+    val gap = FolderGridGap
 
     val grid = @Composable {
         Column(
@@ -886,7 +892,7 @@ private fun FolderGrid(vm: SiftViewModel, landscape: Boolean) {
                         val i = r * cols + c
                         if (i < n) {
                             FolderButton(
-                                vm, dests[i], i,
+                                vm, dests[i],
                                 Modifier.weight(1f).height(rowHeight)
                                     .semantics { collectionItemInfo = CollectionItemInfo(r, 1, c, 1) },
                             )
@@ -907,11 +913,11 @@ private fun FolderGrid(vm: SiftViewModel, landscape: Boolean) {
 }
 
 @Composable
-private fun FolderButton(vm: SiftViewModel, dest: Dest, index: Int, modifier: Modifier) {
+private fun FolderButton(vm: SiftViewModel, dest: Dest, modifier: Modifier) {
     val view = LocalView.current
     val selected = dest.path in vm.assigned
     val count = vm.counts[dest.path] ?: 0
-    val color = folderColor(index)
+    val color = folderColor(dest.color)
     val ink = color.ink()
 
     // A hold adds the folder and stays on the photo, so one photo can go to several folders.

@@ -322,7 +322,7 @@ private fun Details(vm: SiftViewModel, row: Selection, at: Int, count: Int, onCl
                 }
                 FolderPill(
                     label,
-                    vm.dests.indexOfFirst { it.path == row.dest },
+                    vm.colorOf(row.dest),
                     Modifier.padding(top = 4.dp).clearAndSetSemantics { contentDescription = "Going to $label" },
                 )
             }

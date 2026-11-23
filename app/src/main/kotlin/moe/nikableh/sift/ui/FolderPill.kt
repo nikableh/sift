@@ -21,8 +21,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 /**
- * Names a folder a file is queued to go to, in that folder's colour. [colorIndex] is the folder's place among
- * the destinations, or -1 for one that is no longer among them. With [onClear] a tap takes the folder off.
+ * Names a folder a file is queued to go to, in that folder's colour. [colorIndex] is the folder's palette index,
+ * or -1 for one that is no longer among the destinations. With [onClear] a tap takes the folder off.
  */
 @Composable
 fun FolderPill(label: String, colorIndex: Int, modifier: Modifier = Modifier, onClear: (() -> Unit)? = null) {

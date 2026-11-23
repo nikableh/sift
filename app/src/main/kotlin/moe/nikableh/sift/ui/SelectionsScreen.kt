@@ -255,7 +255,7 @@ private fun itemIndexOf(groups: List<SelectionGroup>, collapsed: Set<String>, ro
 
 /** Folders that are no longer buttons get no colour. */
 private fun destColor(vm: SiftViewModel, dest: String): Color? {
-    val i = vm.dests.indexOfFirst { it.path == dest }
+    val i = vm.colorOf(dest)
     return if (i >= 0) folderColor(i).dot() else null
 }
 

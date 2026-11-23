@@ -52,6 +52,8 @@ fun segmentColors(): ListItemColors {
 
 fun folderColor(index: Int): Color = folderPalette[index.mod(folderPalette.size)]
 
+val folderColorCount: Int get() = folderPalette.size
+
 /**
  * Fill of a folder button and its pill, and the text and icons on it.
  * Each is a tone of the folder's hue, light tiles with dark ink in light theme and the reverse in dark,

@@ -254,9 +254,9 @@ private fun DestinationsCard(vm: SiftViewModel) {
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                dests.take(SHOWN_DESTS).forEachIndexed { i, dest ->
+                dests.take(SHOWN_DESTS).forEach { dest ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Dot(folderColor(i).dot())
+                        Dot(folderColor(dest.color).dot())
                         Spacer(Modifier.width(6.dp))
                         Text(dest.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }

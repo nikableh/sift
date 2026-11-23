@@ -8,7 +8,8 @@ import java.io.FileOutputStream
 import java.io.RandomAccessFile
 import java.util.concurrent.Executors
 
-class Dest(val path: String, var label: String)
+/** [color] indexes the folder palette and stays with the folder when the buttons are rearranged */
+class Dest(val path: String, var label: String, val color: Int)
 
 /** Settings and the queue of planned moves. Touch it from the main thread only. */
 object Store {
@@ -229,7 +230,8 @@ object Store {
         val arr = json.optJSONArray("dests") ?: JSONArray()
         for (i in 0 until arr.length()) {
             val d = arr.getJSONObject(i)
-            dests.add(Dest(d.getString("path"), d.getString("label")))
+            // Older versions coloured each button by its place, which this keeps
+            dests.add(Dest(d.getString("path"), d.getString("label"), d.optInt("color", i)))
         }
     }
 
@@ -285,7 +287,7 @@ object Store {
         json.put("accessSetUp", accessSetUp)
         json.put("videoMuted", videoMuted)
         val arr = JSONArray()
-        for (d in dests) arr.put(JSONObject().put("path", d.path).put("label", d.label))
+        for (d in dests) arr.put(JSONObject().put("path", d.path).put("label", d.label).put("color", d.color))
         json.put("dests", arr)
         val text = json.toString()
         io.execute { writeAtomic(configFile, text) }
@@ -340,6 +342,13 @@ object Store {
             if (holds && (best < 0 || album.length > albums[best].length)) best = i
         }
         return best
+    }
+
+    /** The palette colour fewest destinations use, the first of those, so a new button looks unlike the others. */
+    fun nextColor(paletteSize: Int): Int {
+        val uses = IntArray(paletteSize)
+        for (d in dests) uses[d.color.mod(paletteSize)]++
+        return uses.indices.minBy { uses[it] }
     }
 
     fun labelFor(destPath: String): String =

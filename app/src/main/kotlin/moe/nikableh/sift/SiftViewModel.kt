@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.BitSet
+import moe.nikableh.sift.ui.folderColorCount
 
 sealed interface Screen {
     data object Home : Screen
@@ -697,7 +698,7 @@ class SiftViewModel(app: Application) : AndroidViewModel(app) {
         val had = Store.pending[p.path].orEmpty()
         setPending(p.path, if (heldOn == p.path) had - dest.path + dest.path else listOf(dest.path))
         heldOn = null
-        flash = Flash(++flashId, dest.label, Store.dests.indexOf(dest))
+        flash = Flash(++flashId, dest.label, dest.color)
         // Jumps past photos that already have a folder, so fixing an old choice returns to where you left off
         index = firstUnsorted(index + 1)
         syncPosition()
@@ -1038,6 +1039,9 @@ class SiftViewModel(app: Application) : AndroidViewModel(app) {
 
     fun isDest(path: String): Boolean = dests.any { it.path == path }
 
+    /** The palette index of a destination, or -1 for a folder that is no longer one. */
+    fun colorOf(path: String): Int = dests.firstOrNull { it.path == path }?.color ?: -1
+
     /**
      * A folder can't be sorted into itself, so a destination can't become an album or the reverse.
      * The album picker can still untick the albums being sorted
@@ -1083,7 +1087,7 @@ class SiftViewModel(app: Application) : AndroidViewModel(app) {
     fun savePicked(forSource: Boolean, confirmed: Boolean = false) {
         if (picked.isEmpty() && unticked.isEmpty()) return
         if (unticked.isNotEmpty() && !removeUnticked(confirmed)) return
-        if (forSource) Store.sources.addAll(picked) else for (path in picked) Store.dests.add(Dest(path, File(path).name))
+        if (forSource) Store.sources.addAll(picked) else for (path in picked) Store.dests.add(Dest(path, File(path).name, Store.nextColor(folderColorCount)))
         picked.lastOrNull()?.let { Store.lastPickerDir = File(it).parent }
         clearPicks()
         changed(rescan = true)
@@ -1114,11 +1118,10 @@ class SiftViewModel(app: Application) : AndroidViewModel(app) {
         return true
     }
 
+    /** Takes the destination at [from] out and puts it back at [to], shifting the ones between by one place. */
     fun moveDest(from: Int, to: Int) {
-        if (to !in Store.dests.indices) return
-        val t = Store.dests[from]
-        Store.dests[from] = Store.dests[to]
-        Store.dests[to] = t
+        if (from !in Store.dests.indices || to !in Store.dests.indices || from == to) return
+        Store.dests.add(to, Store.dests.removeAt(from))
         changed(rescan = false)
     }
 
