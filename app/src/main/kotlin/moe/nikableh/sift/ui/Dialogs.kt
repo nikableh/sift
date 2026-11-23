@@ -220,14 +220,14 @@ fun Dialogs(vm: SiftViewModel, snackbar: SnackbarHostState) {
             Text("${selections(vm.queued)} ${if (one) "is" else "are"} dropped and can't be restored. No files are touched.")
         }
 
-        Dialog.SelectionsLocked -> AlertDialog(
+        is Dialog.SelectionsLocked -> AlertDialog(
             onDismissRequest = close,
             title = { Text(if (vm.sources.size == 1) "Finish this album first" else "Finish these albums first") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    val one = vm.queued == 1
+                    val one = d.count == 1
                     Text(
-                        "${selections(vm.queued)} ${if (one) "is" else "are"} waiting. " +
+                        "${selections(d.count)} in subfolders ${if (one) "is" else "are"} waiting. " +
                             "Move or clear ${if (one) "it" else "them"} before leaving subfolders out."
                     )
                 }

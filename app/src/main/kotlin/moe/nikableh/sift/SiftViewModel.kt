@@ -49,7 +49,8 @@ sealed interface Dialog {
     data class ConfirmUndoBatch(val batch: Batch) : Dialog
     data class UndoFailed(val restored: Int, val failed: List<Pair<String, String>>) : Dialog
     data object ConfirmClear : Dialog
-    data object SelectionsLocked : Dialog
+    /** [count] selections sit in subfolders, which leaving subfolders out would hide. */
+    data class SelectionsLocked(val count: Int) : Dialog
     data class ConfirmDiscardPicks(val count: Int, val unticked: Int) : Dialog
     data class ConfirmRemoveDest(val dest: Dest, val queued: Int) : Dialog
 
@@ -958,14 +959,17 @@ class SiftViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * The subfolder setting stays fixed while selections wait for Move. Turning it off would leave
-     * choices queued for photos that are no longer on screen.
+     * Subfolders stay included while selections in them wait for Move. Turning them off would leave
+     * choices queued for photos that are no longer on screen. Selections at an album's top level
+     * stay on screen either way, so they don't count.
      */
     private fun locked(): Boolean {
         // An empty queue that hasn't been read yet would look unlocked
         if (!Store.ready) return true
-        if (Store.pending.isEmpty()) return false
-        dialog = Dialog.SelectionsLocked
+        val albums = Store.sources.toHashSet()
+        val nested = Store.pending.keys.count { it.substringBeforeLast('/') !in albums && Store.albumOf(it) >= 0 }
+        if (nested == 0) return false
+        dialog = Dialog.SelectionsLocked(nested)
         return true
     }
 
