@@ -15,7 +15,7 @@
   &nbsp;
   <img src="docs/images/selections.png" width="170" alt="Selections grouped by the destination each photo goes to">
   &nbsp;
-  <img src="docs/images/folders.png" width="170" alt="Destinations, with the albums to sort and the destination folders">
+  <img src="docs/images/destinations.png" width="170" alt="Destinations, with a coloured dot and folder path for each">
 </p>
 
 Sift shows your photos one at a time, with a button under each one for every destination you sort into. Tap a destination and the next photo appears
