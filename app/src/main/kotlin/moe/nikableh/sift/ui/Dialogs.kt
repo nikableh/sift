@@ -1,6 +1,7 @@
 package moe.nikableh.sift.ui
 
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,12 +10,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.DoneAll
-import androidx.compose.material.icons.rounded.Error
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Numbers
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -38,9 +33,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
@@ -59,6 +54,7 @@ import moe.nikableh.sift.Batch
 import moe.nikableh.sift.Dialog
 import moe.nikableh.sift.MoveRunner
 import moe.nikableh.sift.Mover
+import moe.nikableh.sift.R
 import moe.nikableh.sift.SiftViewModel
 
 @Composable
@@ -126,7 +122,7 @@ fun Dialogs(vm: SiftViewModel, snackbar: SnackbarHostState) {
         is Dialog.UndoInterrupted -> {
             val b = d.batch
             Confirm(
-                icon = Icons.Rounded.History,
+                icon = R.drawable.ic_history,
                 title = "Moving back didn't finish",
                 confirm = "Move the rest back",
                 dismiss = "Not now",
@@ -147,7 +143,7 @@ fun Dialogs(vm: SiftViewModel, snackbar: SnackbarHostState) {
             } else {
                 AlertDialog(
                     onDismissRequest = close,
-                    icon = { Icon(Icons.Rounded.DoneAll, null) },
+                    icon = { Icon(painterResource(R.drawable.ic_done_all), null) },
                     title = { Text(movedTitle(d.result)) },
                     text = details?.let { text -> { Column(Modifier.verticalScroll(rememberScrollState())) { Text(text) } } },
                     confirmButton = { Button(onClick = close, shapes = ButtonDefaults.shapes()) { Text("Done") } },
@@ -164,7 +160,7 @@ fun Dialogs(vm: SiftViewModel, snackbar: SnackbarHostState) {
         is Dialog.ConfirmUndoBatch -> {
             val b = d.batch
             Confirm(
-                icon = Icons.Rounded.History,
+                icon = R.drawable.ic_history,
                 title = "Move ${files(b.moved)} back?",
                 confirm = "Move back",
                 onConfirm = { vm.undoBatch(b) },
@@ -294,7 +290,7 @@ fun Dialogs(vm: SiftViewModel, snackbar: SnackbarHostState) {
         )
 
         is Dialog.NewFolder -> TextPrompt(
-            icon = Icons.Rounded.CreateNewFolder,
+            icon = R.drawable.ic_create_new_folder,
             title = if (d.album) "New album" else "New folder in ${d.parent.name}",
             hint = if (d.album) "Created in ${d.parent.name}, where gallery apps look for albums" else null,
             initial = "",
@@ -333,7 +329,7 @@ private fun NumberPrompt(title: String, current: Int, max: Int, onConfirm: (Int)
     val submit = { number?.let(onConfirm) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Rounded.Numbers, null) },
+        icon = { Icon(painterResource(R.drawable.ic_numbers), null) },
         title = { Text(title) },
         text = {
             OutlinedTextField(
@@ -344,7 +340,7 @@ private fun NumberPrompt(title: String, current: Int, max: Int, onConfirm: (Int)
                 suffix = { Text("/ ${max.grouped()}") },
                 isError = invalid,
                 // No description, the field's error semantics already announce it
-                trailingIcon = if (invalid) { { Icon(Icons.Rounded.Error, null) } } else null,
+                trailingIcon = if (invalid) { { Icon(painterResource(R.drawable.ic_error), null) } } else null,
                 supportingText = { Text("From 1 to ${max.grouped()}") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { submit() }),
@@ -416,13 +412,13 @@ private fun Confirm(
     confirm: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    icon: ImageVector? = null,
+    @DrawableRes icon: Int? = null,
     dismiss: String = "Cancel",
     body: @Composable () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = icon?.let { { Icon(it, null) } },
+        icon = icon?.let { { Icon(painterResource(it), null) } },
         title = { Text(title) },
         // At large font scales the body can outgrow the window, and only the body should scroll
         text = { Column(Modifier.verticalScroll(rememberScrollState())) { body() } },
@@ -439,7 +435,7 @@ private fun TextPrompt(
     confirm: String,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
-    icon: ImageVector? = null,
+    @DrawableRes icon: Int? = null,
     required: Boolean = false,
     problemOf: (String) -> String? = { null },
 ) {
@@ -451,7 +447,7 @@ private fun TextPrompt(
     LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = icon?.let { { Icon(it, null) } },
+        icon = icon?.let { { Icon(painterResource(it), null) } },
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

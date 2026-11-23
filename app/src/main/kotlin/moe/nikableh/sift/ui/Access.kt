@@ -11,6 +11,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,13 +30,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Collections
-import androidx.compose.material.icons.rounded.HideImage
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -60,8 +54,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -69,6 +63,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import moe.nikableh.sift.Access
+import moe.nikableh.sift.R
 import moe.nikableh.sift.SiftViewModel
 
 fun openAppSettings(context: Context) {
@@ -121,7 +116,7 @@ fun AccessScreen(vm: SiftViewModel, onAbout: (() -> Unit)? = null) {
         Access.AskPhotos, Access.AskManage -> {
             val photosDone = access == Access.AskManage
             AccessLayout(
-                icon = Icons.Rounded.PhotoLibrary,
+                icon = R.drawable.ic_photo_library_48,
                 title = "Let Sift sort your photos",
                 body = if (photosDone) "One more thing and Sift is ready" else "Sift needs two things",
                 onAbout = onAbout,
@@ -140,7 +135,7 @@ fun AccessScreen(vm: SiftViewModel, onAbout: (() -> Unit)? = null) {
         }
 
         Access.PhotosDenied -> AccessLayout(
-            icon = Icons.Rounded.HideImage,
+            icon = R.drawable.ic_hide_image_48,
             title = "Sift can't see your photos",
             body = "Photo access is off. Sift needs it to show your albums.",
             onAbout = onAbout,
@@ -159,7 +154,7 @@ fun AccessScreen(vm: SiftViewModel, onAbout: (() -> Unit)? = null) {
         }
 
         Access.PhotosLimited -> AccessLayout(
-            icon = Icons.Rounded.Collections,
+            icon = R.drawable.ic_collections_48,
             title = "Sift sees only some photos",
             body = "You chose limited access, so albums would be missing photos. Allow all photos to sort whole albums.",
             onAbout = onAbout,
@@ -181,7 +176,7 @@ fun AccessScreen(vm: SiftViewModel, onAbout: (() -> Unit)? = null) {
 
 @Composable
 private fun AccessLayout(
-    icon: ImageVector,
+    @DrawableRes icon: Int,
     title: String,
     body: String,
     onAbout: (() -> Unit)? = null,
@@ -195,13 +190,13 @@ private fun AccessLayout(
                 onClick = onAbout,
                 shapes = IconButtonDefaults.shapes(),
                 modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp),
-            ) { Icon(Icons.Outlined.Info, "About") }
+            ) { Icon(painterResource(R.drawable.ic_info), "About") }
         }
     }
 }
 
 @Composable
-private fun AccessContent(icon: ImageVector, title: String, body: String, content: @Composable () -> Unit) {
+private fun AccessContent(@DrawableRes icon: Int, title: String, body: String, content: @Composable () -> Unit) {
     Box(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         contentAlignment = Alignment.Center,
@@ -216,7 +211,7 @@ private fun AccessContent(icon: ImageVector, title: String, body: String, conten
                     .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                Icon(painterResource(icon), null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             Column(
                 Modifier.padding(horizontal = 16.dp),
@@ -274,7 +269,7 @@ private fun StepMark(number: Int, done: Boolean, current: Boolean) {
     }
     Box(Modifier.size(40.dp).clip(CircleShape).background(container), contentAlignment = Alignment.Center) {
         if (done) {
-            Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = content)
+            Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp), tint = content)
         } else {
             Text("$number", style = MaterialTheme.typography.titleMedium, color = content)
         }
@@ -314,7 +309,7 @@ fun MediaManagementCard(vm: SiftViewModel) {
     Card {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Icon(Icons.Rounded.Info, null)
+                Icon(painterResource(R.drawable.ic_info), null)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Media management is off", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
                     Text("Android asks you to confirm every Move until it is on", style = MaterialTheme.typography.bodyMedium)

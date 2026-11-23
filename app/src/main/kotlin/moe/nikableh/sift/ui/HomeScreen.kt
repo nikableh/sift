@@ -1,5 +1,6 @@
 package moe.nikableh.sift.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Transition
@@ -43,17 +44,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Done
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
@@ -91,12 +81,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -116,6 +106,7 @@ import coil3.compose.AsyncImage
 import java.io.File
 import moe.nikableh.sift.AlbumStat
 import moe.nikableh.sift.Dialog
+import moe.nikableh.sift.R
 import moe.nikableh.sift.Screen
 import moe.nikableh.sift.SiftViewModel
 import moe.nikableh.sift.Store
@@ -179,7 +170,7 @@ private fun Home(vm: SiftViewModel, snackbar: SnackbarHostState) {
                 onClick = { vm.open(Screen.About) },
                 shapes = IconButtonDefaults.shapes(),
                 colors = IconButtonDefaults.iconButtonVibrantColors(),
-            ) { Icon(Icons.Outlined.Info, "About") }
+            ) { Icon(painterResource(R.drawable.ic_info), "About") }
         }
         Scaffold(
             modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -248,7 +239,7 @@ private fun DestinationsCard(vm: SiftViewModel) {
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
+                Icon(painterResource(R.drawable.ic_keyboard_arrow_right), null)
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -304,8 +295,8 @@ private fun AlbumHeader(vm: SiftViewModel, modifier: Modifier) {
     val covers = if (single != null) listOf(vm.photos.firstOrNull()?.file) else sources.take(3).map { vm.statOf(it)?.cover }
     val placeholder = when {
         vm.scanning -> null
-        vm.allSorted -> Icons.Rounded.Done
-        else -> Icons.Rounded.PhotoLibrary
+        vm.allSorted -> R.drawable.ic_check
+        else -> R.drawable.ic_photo_library
     }
     val total = vm.photos.size
     BoxWithConstraints(modifier) {
@@ -360,7 +351,7 @@ private fun AlbumHeader(vm: SiftViewModel, modifier: Modifier) {
                 onClick = { vm.pickAlbums() },
                 shapes = IconButtonDefaults.shapes(),
             ) {
-                Icon(Icons.Rounded.Add, "Add albums")
+                Icon(painterResource(R.drawable.ic_add), "Add albums")
             }
         }
         if (beside) {
@@ -391,7 +382,7 @@ private fun albumNames(sources: List<String>): String {
 
 /** One cover as it is, two or three fanned out with the first album's on top. */
 @Composable
-private fun Covers(files: List<File?>, placeholder: ImageVector?) {
+private fun Covers(files: List<File?>, @DrawableRes placeholder: Int?) {
     val n = files.size
     if (n == 1) {
         Cover(files[0], placeholder, Modifier.size(88.dp), MaterialTheme.shapes.large)
@@ -417,7 +408,7 @@ private fun Covers(files: List<File?>, placeholder: ImageVector?) {
 
 /** Square like a gallery thumbnail. The box is drawn before the read so the card keeps its height */
 @Composable
-private fun Cover(file: File?, placeholder: ImageVector?, modifier: Modifier, shape: Shape) {
+private fun Cover(file: File?, @DrawableRes placeholder: Int?, modifier: Modifier, shape: Shape) {
     Box(
         // An album without a photo to show gets a blank cover, which needs to stand off the card
         modifier.clip(shape).background(cardInsetColor()),
@@ -431,7 +422,7 @@ private fun Cover(file: File?, placeholder: ImageVector?, modifier: Modifier, sh
                 modifier = Modifier.fillMaxSize(),
             )
         } else if (placeholder != null) {
-            Icon(placeholder, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Icon(painterResource(placeholder), null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -474,7 +465,7 @@ private fun Details(vm: SiftViewModel, albums: List<AlbumStat>, enabled: Boolean
                     Modifier.clip(CircleShape)
                         .background(if (open) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent)
                         .padding(4.dp),
-                ) { Icon(Icons.Rounded.ExpandMore, null, Modifier.rotate(arrow)) }
+                ) { Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.rotate(arrow)) }
             },
         ) { Text("Details") }
         // From the top, so the rows stay in place under the growing clip instead of sliding down with its edge
@@ -542,14 +533,14 @@ private fun AlbumRow(vm: SiftViewModel, album: AlbumStat, index: Int, colors: Li
         },
         colors = colors,
         leadingContent = {
-            Cover(album.cover, Icons.Rounded.PhotoLibrary, Modifier.size(56.dp), MaterialTheme.shapes.small)
+            Cover(album.cover, R.drawable.ic_photo_library, Modifier.size(56.dp), MaterialTheme.shapes.small)
         },
         supportingContent = { PathText(album.path) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(items(album.total), style = MaterialTheme.typography.bodyMedium)
                 IconButton(onClick = { vm.askRemoveSource(album.path) }, shapes = IconButtonDefaults.shapes()) {
-                    Icon(Icons.Rounded.Close, "Remove ${album.name}")
+                    Icon(painterResource(R.drawable.ic_close), "Remove ${album.name}")
                 }
             }
         },
@@ -564,7 +555,7 @@ private fun SortedRow(vm: SiftViewModel, sorted: List<String>, colors: ListItemC
     ListItem(
         colors = colors,
         leadingContent = {
-            Cover(null, Icons.Rounded.Done, Modifier.size(56.dp), MaterialTheme.shapes.small)
+            Cover(null, R.drawable.ic_check, Modifier.size(56.dp), MaterialTheme.shapes.small)
         },
         supportingContent = { Text(sorted.joinToString(", ") { File(it).name }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
         trailingContent = {
@@ -637,7 +628,7 @@ private fun Actions(vm: SiftViewModel) {
                     interactionSource = interactions,
                     modifier = modifier.heightIn(min = size),
                 ) {
-                    Icon(Icons.Rounded.Checklist, null, Modifier.size(ButtonDefaults.iconSizeFor(size)))
+                    Icon(painterResource(R.drawable.ic_checklist), null, Modifier.size(ButtonDefaults.iconSizeFor(size)))
                     Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
                     val style = ButtonDefaults.textStyleFor(size)
                     ButtonLabel(reviewLabel(vm), style)
@@ -654,7 +645,7 @@ private fun Actions(vm: SiftViewModel) {
                     modifier = modifier.heightIn(min = size),
                 ) {
                     Icon(
-                        if (add) Icons.Rounded.Add else Icons.Rounded.PlayArrow,
+                        painterResource(if (add) R.drawable.ic_add else R.drawable.ic_play_arrow),
                         null,
                         Modifier.size(ButtonDefaults.iconSizeFor(size)),
                     )

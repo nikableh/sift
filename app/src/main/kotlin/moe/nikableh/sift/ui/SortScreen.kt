@@ -10,6 +10,7 @@ import android.view.View
 import android.webkit.MimeTypeMap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -51,15 +52,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ArrowDropDown
-import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Numbers
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -100,7 +92,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -108,6 +99,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -152,6 +144,7 @@ import moe.nikableh.sift.Dest
 import moe.nikableh.sift.Dialog
 import moe.nikableh.sift.Gate
 import moe.nikableh.sift.MediaView
+import moe.nikableh.sift.R
 import moe.nikableh.sift.Scanner
 import moe.nikableh.sift.Screen
 import moe.nikableh.sift.SiftViewModel
@@ -245,14 +238,14 @@ fun sharePhoto(context: Context, file: File) {
 fun SetupWelcome(vm: SiftViewModel) {
     if (vm.sources.isEmpty()) {
         Welcome(
-            icon = Icons.Rounded.PhotoLibrary,
+            icon = R.drawable.ic_photo_library_48,
             title = "Pick your albums",
             body = "Choose the albums whose photos you want to sort.",
             action = "Add albums",
         ) { vm.pickAlbums() }
     } else {
         Welcome(
-            icon = Icons.Rounded.FolderOpen,
+            icon = R.drawable.ic_folder_open_48,
             title = "Pick your destinations",
             body = "Choose the folders the photos can go to. Each destination becomes a button under the photo.",
             action = "Set up destinations",
@@ -261,7 +254,7 @@ fun SetupWelcome(vm: SiftViewModel) {
 }
 
 @Composable
-fun Welcome(icon: ImageVector, title: String, body: String, action: String, onAction: () -> Unit) {
+fun Welcome(@DrawableRes icon: Int, title: String, body: String, action: String, onAction: () -> Unit) {
     Box(
         Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()),
         contentAlignment = Alignment.Center,
@@ -275,7 +268,7 @@ fun Welcome(icon: ImageVector, title: String, body: String, action: String, onAc
                     .background(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(icon, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                Icon(painterResource(icon), null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             Spacer(Modifier.height(28.dp))
             Text(
@@ -629,7 +622,7 @@ private fun TopBar(vm: SiftViewModel, folder: String) {
         val fits = vm.queued > 0 && with(density) { measurer.measure(withCount, style).size.width.toDp() } <= room
         val review = @Composable {
             val label: @Composable RowScope.() -> Unit = {
-                Icon(Icons.Rounded.Checklist, null, Modifier.size(iconSize))
+                Icon(painterResource(R.drawable.ic_checklist), null, Modifier.size(iconSize))
                 Spacer(Modifier.width(iconSpacing))
                 FitLabel(if (fits) withCount else "Review", MaterialTheme.typography.labelMedium, style)
             }
@@ -648,7 +641,7 @@ private fun TopBar(vm: SiftViewModel, folder: String) {
         // Not tied to idle, because the system Back it mirrors works during a move too
         val back = @Composable {
             IconButton(onClick = { vm.back() }, shapes = IconButtonDefaults.shapes()) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
+                Icon(painterResource(R.drawable.ic_arrow_back), "Back")
             }
         }
         val title = if (photo == null) folder else vm.titleOf(photo)
@@ -700,7 +693,7 @@ private fun TopBar(vm: SiftViewModel, folder: String) {
                     if (expanded) {
                         Row(menuTarget, verticalAlignment = Alignment.CenterVertically) {
                             Text(title, Modifier.weight(1f, fill = false), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Icon(Icons.Rounded.ArrowDropDown, null)
+                            Icon(painterResource(R.drawable.ic_arrow_drop_down), null)
                         }
                     } else {
                         Text(title, maxLines = 1)
@@ -732,7 +725,7 @@ private fun TopBar(vm: SiftViewModel, folder: String) {
                                 // Album at the start and the photo's own folder at the end both say where it is
                                 overflow = TextOverflow.MiddleEllipsis,
                             )
-                            Icon(Icons.Rounded.ArrowDropDown, null, Modifier.size(20.dp))
+                            Icon(painterResource(R.drawable.ic_arrow_drop_down), null, Modifier.size(20.dp))
                         }
                         details(MaterialTheme.typography.labelMedium, MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -757,15 +750,15 @@ private fun TopBar(vm: SiftViewModel, folder: String) {
 private fun SortMenu(vm: SiftViewModel, file: File?, details: String?, expanded: Boolean, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val items = buildList {
-        if (file != null) add(Triple("Share", Icons.Rounded.Share) { sharePhoto(context, file) })
+        if (file != null) add(Triple("Share", R.drawable.ic_share) { sharePhoto(context, file) })
         if (vm.photos.isNotEmpty()) {
             add(
-                Triple("Go to photo", Icons.Rounded.Numbers) {
+                Triple("Go to photo", R.drawable.ic_numbers) {
                     vm.dialog = Dialog.GoToPhoto((vm.index + 1).coerceAtMost(vm.photos.size), vm.photos.size)
                 },
             )
         }
-        add(Triple(if (vm.sources.size == 1) "Reload album" else "Reload albums", Icons.Rounded.Refresh) { vm.reload() })
+        add(Triple(if (vm.sources.size == 1) "Reload album" else "Reload albums", R.drawable.ic_refresh) { vm.reload() })
     }
     val groups = if (file != null) 2 else 1
     DropdownMenuPopup(
@@ -802,7 +795,7 @@ private fun SortMenu(vm: SiftViewModel, file: File?, details: String?, expanded:
                     },
                     text = { Text(label) },
                     shape = MenuDefaults.itemShape(index, items.size).shape,
-                    leadingIcon = { Icon(icon, null) },
+                    leadingIcon = { Icon(painterResource(icon), null) },
                     // The details text can set a group wider than the item would take on its own
                     modifier = Modifier.fillMaxWidth(),
                 )

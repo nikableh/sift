@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -47,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -62,6 +61,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import moe.nikableh.sift.MediaView
 import moe.nikableh.sift.Pages
+import moe.nikableh.sift.R
 import moe.nikableh.sift.Scanner
 import moe.nikableh.sift.Selection
 import moe.nikableh.sift.SelectionGroup
@@ -311,7 +311,7 @@ private fun Details(vm: SiftViewModel, row: Selection, at: Int, count: Int, onCl
                 .padding(start = 4.dp, end = 16.dp, top = 4.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            IconButton(onClick = onClose, shapes = IconButtonDefaults.shapes()) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Close") }
+            IconButton(onClick = onClose, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_arrow_back), "Close") }
             Column(
                 Modifier.weight(1f).padding(start = 4.dp, top = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),

@@ -39,14 +39,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CreateNewFolder
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.SdStorage
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -80,6 +72,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -92,6 +85,7 @@ import coil3.compose.AsyncImage
 import moe.nikableh.sift.Album
 import moe.nikableh.sift.Dialog
 import moe.nikableh.sift.Folder
+import moe.nikableh.sift.R
 import moe.nikableh.sift.Scanner
 import moe.nikableh.sift.SiftViewModel
 import moe.nikableh.sift.Store
@@ -132,7 +126,7 @@ fun PickerScreen(vm: SiftViewModel, forSource: Boolean, snackbar: SnackbarHostSt
                 },
                 navigationIcon = {
                     IconButton(onClick = { if (browsing) vm.browseUp() else vm.leavePicker() }, shapes = IconButtonDefaults.shapes()) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
+                        Icon(painterResource(R.drawable.ic_arrow_back), "Back")
                     }
                 },
             )
@@ -202,8 +196,8 @@ private fun AlbumList(vm: SiftViewModel, albums: List<Album>?, forSource: Boolea
                 shapes = ListItemDefaults.segmentedShapes(index = 0, count = 1),
                 colors = segmentColors(),
                 modifier = Modifier.padding(bottom = 10.dp),
-                leadingContent = { Icon(Icons.Rounded.FolderOpen, null) },
-                trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
+                leadingContent = { Icon(painterResource(R.drawable.ic_folder_open), null) },
+                trailingContent = { Icon(painterResource(R.drawable.ic_keyboard_arrow_right), null) },
                 supportingContent = { Text("For a folder that isn't an album yet") },
             ) { Text("Browse all folders") }
         }
@@ -369,7 +363,7 @@ private fun FolderList(
                 onClick = { vm.browse(folder.dir) },
                 shapes = ListItemDefaults.segmentedShapes(index = i, count = folders.size),
                 colors = segmentColors(),
-                leadingContent = { Icon(if (dir == null) Icons.Rounded.SdStorage else Icons.Rounded.Folder, null) },
+                leadingContent = { Icon(painterResource(if (dir == null) R.drawable.ic_sd_storage else R.drawable.ic_folder), null) },
                 trailingContent = {
                     if (dir != null) {
                         val taken = takenReason(vm, path, forSource)
@@ -382,7 +376,7 @@ private fun FolderList(
                             enabled = vm.canTick(path, forSource),
                         )
                     } else {
-                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
+                        Icon(painterResource(R.drawable.ic_keyboard_arrow_right), null)
                     }
                 },
                 supportingContent = { Text(folder.count?.let { media(it.total, it.videos) } ?: folder.dir.path) },
@@ -429,7 +423,7 @@ private fun PickedBar(vm: SiftViewModel, forSource: Boolean, browsing: Boolean, 
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             },
-                            trailingIcon = { Icon(Icons.Rounded.Close, "Remove", Modifier.size(18.dp)) },
+                            trailingIcon = { Icon(painterResource(R.drawable.ic_close), "Remove", Modifier.size(18.dp)) },
                         )
                     }
                 }
@@ -447,7 +441,7 @@ private fun PickedBar(vm: SiftViewModel, forSource: Boolean, browsing: Boolean, 
                         shapes = ButtonDefaults.shapesFor(size),
                         modifier = Modifier.weight(1f).fillMaxHeight().heightIn(min = size),
                     ) {
-                        Icon(Icons.Rounded.CreateNewFolder, null, Modifier.size(ButtonDefaults.iconSizeFor(size)))
+                        Icon(painterResource(R.drawable.ic_create_new_folder), null, Modifier.size(ButtonDefaults.iconSizeFor(size)))
                         Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(size)))
                         ButtonLabel(if (newFolder.album) "New album" else "New folder", ButtonDefaults.textStyleFor(size))
                     }

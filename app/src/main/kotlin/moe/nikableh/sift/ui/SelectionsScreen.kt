@@ -36,14 +36,6 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ClearAll
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DoneAll
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.UnfoldLess
-import androidx.compose.material.icons.rounded.UnfoldMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -80,6 +72,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -94,6 +87,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import moe.nikableh.sift.Dialog
 import moe.nikableh.sift.MoveRunner
+import moe.nikableh.sift.R
 import moe.nikableh.sift.Scanner
 import moe.nikableh.sift.Selection
 import moe.nikableh.sift.SelectionGroup
@@ -141,18 +135,18 @@ fun SelectionsScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
                     windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                     title = { Text("Selections", Modifier.semantics { heading() }) },
                     navigationIcon = {
-                        IconButton(onClick = { vm.back() }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                        IconButton(onClick = { vm.back() }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
                     },
                     actions = {
                         if (groups.isNotEmpty()) {
                             IconButton(onClick = { vm.dialog = Dialog.ConfirmClear }, enabled = ready, shapes = IconButtonDefaults.shapes()) {
-                                Icon(Icons.Rounded.ClearAll, "Clear selections")
+                                Icon(painterResource(R.drawable.ic_clear_all), "Clear selections")
                             }
                             IconButton(onClick = {
                                 collapsed = if (allCollapsed) emptySet() else groups.mapTo(HashSet()) { it.dest }
                             }, shapes = IconButtonDefaults.shapes()) {
-                                if (allCollapsed) Icon(Icons.Rounded.UnfoldMore, "Expand all")
-                                else Icon(Icons.Rounded.UnfoldLess, "Collapse all")
+                                if (allCollapsed) Icon(painterResource(R.drawable.ic_unfold_more), "Expand all")
+                                else Icon(painterResource(R.drawable.ic_unfold_less), "Collapse all")
                             }
                         }
                     },
@@ -297,7 +291,7 @@ private fun GroupHeader(dest: String, count: Int, color: Color?, collapsed: Bool
                         .background(if (collapsed) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer)
                         .padding(4.dp),
                 ) {
-                    Icon(Icons.Rounded.ExpandMore, null, Modifier.rotate(turn))
+                    Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.rotate(turn))
                 }
             }
         },
@@ -360,7 +354,7 @@ private fun SelectionRow(
             }
         },
         trailingContent = {
-            IconButton(onClick = onRemove, enabled = enabled, shapes = IconButtonDefaults.shapes()) { Icon(Icons.Rounded.Close, "Remove ${row.file.name} from selections") }
+            IconButton(onClick = onRemove, enabled = enabled, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_close), "Remove ${row.file.name} from selections") }
         },
         // With several albums the one it comes from. With subfolders included, the folders under that
         supportingContent = place?.let { { Text(it, maxLines = 1, overflow = TextOverflow.StartEllipsis) } },
@@ -388,7 +382,7 @@ private fun MoveFab(vm: SiftViewModel, visible: Boolean) {
                     if (rememberAnimationsOn()) LoadingIndicator(size, color = color)
                     else LoadingIndicator(progress = { 0f }, modifier = size, color = color)
                 } else {
-                    Icon(Icons.Rounded.DoneAll, null, size)
+                    Icon(painterResource(R.drawable.ic_done_all), null, size)
                 }
             },
             onClick = {

@@ -28,13 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Balance
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.Feedback
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -128,8 +121,8 @@ fun AboutScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
                     },
                     shapes = ListItemDefaults.segmentedShapes(index = 0, count = 3),
                     colors = segmentColors(),
-                    leadingContent = { Icon(Icons.Rounded.Code, null) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) },
+                    leadingContent = { Icon(painterResource(R.drawable.ic_code), null) },
+                    trailingContent = { Icon(painterResource(R.drawable.ic_open_in_new), null) },
                     supportingContent = { Text(REPO) },
                 ) { Text("Source code") }
                 SegmentedListItem(
@@ -140,8 +133,8 @@ fun AboutScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
                     },
                     shapes = ListItemDefaults.segmentedShapes(index = 1, count = 3),
                     colors = segmentColors(),
-                    leadingContent = { Icon(Icons.Rounded.Feedback, null) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null) },
+                    leadingContent = { Icon(painterResource(R.drawable.ic_feedback), null) },
+                    trailingContent = { Icon(painterResource(R.drawable.ic_open_in_new), null) },
                     supportingContent = { Text("Report bugs and ideas on GitHub") },
                 ) { Text("Send feedback") }
                 SegmentedListItem(
@@ -149,8 +142,8 @@ fun AboutScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
                     modifier = Modifier.semantics { collectionItemInfo = CollectionItemInfo(2, 1, 0, 1) },
                     shapes = ListItemDefaults.segmentedShapes(index = 2, count = 3),
                     colors = segmentColors(),
-                    leadingContent = { Icon(Icons.Rounded.Balance, null) },
-                    trailingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
+                    leadingContent = { Icon(painterResource(R.drawable.ic_balance), null) },
+                    trailingContent = { Icon(painterResource(R.drawable.ic_keyboard_arrow_right), null) },
                     supportingContent = { Text("MIT for Sift, Apache 2.0 for the libraries") },
                 ) { Text("Licenses") }
             }
@@ -180,8 +173,9 @@ private fun AppIcon() {
 }
 
 /**
- * Every project on the release runtime classpath, by Maven group. All 161 modules there declare
- * Apache 2.0. After a dependency change, list them again with
+ * Every project on the release runtime classpath, by Maven group, and the Material Symbols copied
+ * into res/drawable. All 156 modules there declare Apache 2.0, as do the symbols. After a
+ * dependency change, list them again with
  * `gradlew :app:dependencies --configuration releaseRuntimeClasspath` and check the new POMs
  */
 private val libraries = listOf(
@@ -196,6 +190,7 @@ private val libraries = listOf(
     "Guava" to "com.google.guava",
     "JetBrains Annotations" to "org.jetbrains:annotations",
     "JSpecify" to "org.jspecify",
+    "Material Symbols" to "fonts.google.com/icons",
 )
 
 /** The libraries built into Sift, then the license they come under. */
@@ -268,7 +263,7 @@ private fun BackBar(title: String, vm: SiftViewModel, scroll: TopAppBarScrollBeh
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         title = { Text(title, Modifier.semantics { heading() }) },
         navigationIcon = {
-            IconButton(onClick = { vm.back() }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+            IconButton(onClick = { vm.back() }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
         },
     )
 }

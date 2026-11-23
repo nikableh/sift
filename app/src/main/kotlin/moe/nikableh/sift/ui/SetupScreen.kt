@@ -28,13 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -77,6 +70,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CollectionInfo
 import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -100,6 +94,7 @@ import androidx.compose.ui.zIndex
 import kotlinx.coroutines.launch
 import moe.nikableh.sift.Dest
 import moe.nikableh.sift.Dialog
+import moe.nikableh.sift.R
 import moe.nikableh.sift.Screen
 import moe.nikableh.sift.SiftViewModel
 import kotlin.math.ceil
@@ -118,7 +113,7 @@ fun SetupScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
             TopAppBar(
                 title = { Text("Destinations", Modifier.semantics { heading() }) },
                 navigationIcon = {
-                    IconButton(onClick = { vm.back() }, shapes = IconButtonDefaults.shapes()) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+                    IconButton(onClick = { vm.back() }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
                 },
                 scrollBehavior = scroll,
             )
@@ -126,7 +121,7 @@ fun SetupScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
         floatingActionButton = {
             SmallExtendedFloatingActionButton(
                 text = { Text("Add destination") },
-                icon = { Icon(Icons.Rounded.Add, null) },
+                icon = { Icon(painterResource(R.drawable.ic_add), null) },
                 onClick = { vm.open(Screen.Picker(forSource = false)) },
             )
         },
@@ -404,25 +399,25 @@ private fun DestSheet(vm: SiftViewModel, dest: Dest, onDismiss: () -> Unit) {
         }
         ListItem(
             onClick = { closeThen { vm.dialog = Dialog.RenameDest(dest) } },
-            leadingContent = { Icon(Icons.Rounded.Edit, null) },
+            leadingContent = { Icon(painterResource(R.drawable.ic_edit), null) },
             colors = rowColors,
         ) { Text("Rename") }
         // These stay open, so a destination can be walked several places along while the grid shows where it is
         ListItem(
             onClick = { vm.moveDest(index, index - 1) },
             enabled = index > 0,
-            leadingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, null) },
+            leadingContent = { Icon(painterResource(R.drawable.ic_keyboard_arrow_left), null) },
             colors = rowColors,
         ) { Text("Move one place earlier") }
         ListItem(
             onClick = { vm.moveDest(index, index + 1) },
             enabled = index < vm.dests.size - 1,
-            leadingContent = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) },
+            leadingContent = { Icon(painterResource(R.drawable.ic_keyboard_arrow_right), null) },
             colors = rowColors,
         ) { Text("Move one place later") }
         ListItem(
             onClick = { closeThen { vm.askRemoveDest(dest) } },
-            leadingContent = { Icon(Icons.Rounded.Close, null) },
+            leadingContent = { Icon(painterResource(R.drawable.ic_close), null) },
             colors = rowColors,
         ) { Text("Remove") }
         Spacer(Modifier.height(8.dp))

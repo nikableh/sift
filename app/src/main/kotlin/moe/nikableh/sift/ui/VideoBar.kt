@@ -1,11 +1,6 @@
 package moe.nikableh.sift.ui
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -23,6 +18,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -31,6 +27,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
 import kotlinx.coroutines.delay
+import moe.nikableh.sift.R
 import moe.nikableh.sift.VideoPlayer
 
 /**
@@ -88,7 +85,7 @@ fun VideoBar(player: VideoPlayer, muted: Boolean, onMuted: (Boolean) -> Unit, mo
             shapes = IconButtonDefaults.toggleableShapes(),
             colors = IconButtonDefaults.iconToggleButtonVibrantColors(contentColor = MaterialTheme.colorScheme.primary),
         ) {
-            if (playing) Icon(Icons.Rounded.Pause, "Playing") else Icon(Icons.Rounded.PlayArrow, "Playing")
+            if (playing) Icon(painterResource(R.drawable.ic_pause), "Playing") else Icon(painterResource(R.drawable.ic_play_arrow), "Playing")
         }
         Timeline(player, Modifier.weight(1f).padding(horizontal = 8.dp))
         Elapsed(player, Modifier.align(Alignment.CenterVertically))
@@ -98,8 +95,8 @@ fun VideoBar(player: VideoPlayer, muted: Boolean, onMuted: (Boolean) -> Unit, mo
             onCheckedChange = { onMuted(!it) },
             shapes = IconButtonDefaults.toggleableShapes(),
         ) {
-            if (sound) Icon(Icons.AutoMirrored.Rounded.VolumeUp, "Sound")
-            else Icon(Icons.AutoMirrored.Rounded.VolumeOff, "Sound")
+            if (sound) Icon(painterResource(R.drawable.ic_volume_up), "Sound")
+            else Icon(painterResource(R.drawable.ic_volume_off), "Sound")
         }
     }
 }
