@@ -825,7 +825,21 @@ val FolderGridGap = 8.dp
 /** Folder buttons keep a fixed position per folder, so the thumb learns where each one is. */
 @Composable
 private fun FolderGrid(vm: SiftViewModel, landscape: Boolean) {
-    val dests = vm.dests
+    FolderTiles(vm.dests, landscape) { dest, modifier ->
+        FolderTile(
+            dest,
+            selected = dest.path in vm.assigned,
+            count = vm.counts[dest.path] ?: 0,
+            onTap = { vm.assign(dest) },
+            onHold = { vm.hold(dest) },
+            modifier = modifier,
+        )
+    }
+}
+
+/** The sorting panel's layout, shared with the sheet that changes a queued photo's folder. */
+@Composable
+fun FolderTiles(dests: List<Dest>, landscape: Boolean, tile: @Composable (Dest, Modifier) -> Unit) {
     val n = dests.size
     val fontScale = LocalDensity.current.fontScale
     val cols = folderColumns(n, fontScale, landscape)
@@ -843,8 +857,8 @@ private fun FolderGrid(vm: SiftViewModel, landscape: Boolean) {
                     for (c in 0 until cols) {
                         val i = r * cols + c
                         if (i < n) {
-                            FolderButton(
-                                vm, dests[i],
+                            tile(
+                                dests[i],
                                 Modifier.weight(1f).height(rowHeight)
                                     .semantics { collectionItemInfo = CollectionItemInfo(r, 1, c, 1) },
                             )
@@ -864,11 +878,20 @@ private fun FolderGrid(vm: SiftViewModel, landscape: Boolean) {
     }
 }
 
+/**
+ * One folder button. [onTap] and [onHold] return whether anything changed, so a buzz only comes with a
+ * visible change. Without [onHold] a press only taps
+ */
 @Composable
-private fun FolderButton(vm: SiftViewModel, dest: Dest, modifier: Modifier) {
+fun FolderTile(
+    dest: Dest,
+    selected: Boolean,
+    count: Int,
+    onTap: () -> Boolean,
+    onHold: (() -> Boolean)?,
+    modifier: Modifier,
+) {
     val view = LocalView.current
-    val selected = dest.path in vm.assigned
-    val count = vm.counts[dest.path] ?: 0
     val color = folderColor(dest.color)
     val ink = color.ink()
 
@@ -877,14 +900,15 @@ private fun FolderButton(vm: SiftViewModel, dest: Dest, modifier: Modifier) {
     val interactions = remember { MutableInteractionSource() }
     var held by remember { mutableStateOf(false) }
     val longPress = LocalViewConfiguration.current.longPressTimeoutMillis
-    val current by rememberUpdatedState(dest)
+    val hold by rememberUpdatedState(onHold)
     LaunchedEffect(interactions) {
         interactions.interactions.collectLatest { i ->
             if (i is PressInteraction.Press) {
                 held = false
+                val h = hold ?: return@collectLatest
                 delay(longPress)
                 held = true
-                if (vm.hold(current)) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                if (h()) view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             }
         }
     }
@@ -893,7 +917,7 @@ private fun FolderButton(vm: SiftViewModel, dest: Dest, modifier: Modifier) {
         Button(
             onClick = {
                 if (held) held = false
-                else if (vm.assign(dest)) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+                else if (onTap()) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             },
             interactionSource = interactions,
             // Past about 16dp the corner curve reaches the badge and the selection ring cuts through it
@@ -904,7 +928,7 @@ private fun FolderButton(vm: SiftViewModel, dest: Dest, modifier: Modifier) {
             contentPadding = PaddingValues(0.dp),
             modifier = Modifier.fillMaxSize().semantics {
                 this.selected = selected
-                onLongClick(label = if (selected) "Take off and stay" else "Add and stay") { vm.hold(dest) }
+                if (onHold != null) onLongClick(label = if (selected) "Take off and stay" else "Add and stay") { onHold() }
                 val state = listOfNotNull(
                     if (selected) "This photo is queued here" else null,
                     if (count > 0) "${count.grouped()} queued" else null,

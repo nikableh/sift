@@ -28,6 +28,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -47,7 +49,6 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
@@ -143,12 +144,20 @@ private const val VIDEO_START_MS = 200L
  * details, and a drag up or down closes it
  */
 @Composable
-fun ReviewViewer(vm: SiftViewModel, groups: List<SelectionGroup>, stage: ReviewStage, player: VideoPlayer) {
+fun ReviewViewer(
+    vm: SiftViewModel,
+    groups: List<SelectionGroup>,
+    stage: ReviewStage,
+    player: VideoPlayer,
+    snackbar: SnackbarHostState,
+    offerUndo: (message: String, before: Map<String, List<String>>, from: Selection) -> Unit,
+) {
     val row = stage.row ?: return
     val rows = remember(groups) { groups.flatMap { it.rows } }
     val files = remember(rows) { rows.map { it.file } }
     val at = remember(rows, row) { rows.indexOf(row) }
     val pages = remember { Pages("review") }
+    var picking by remember { mutableStateOf(false) }
     DisposableEffect(pages) { onDispose { pages.clear() } }
 
     // A Move or a clear took the row away
@@ -271,34 +280,81 @@ fun ReviewViewer(vm: SiftViewModel, groups: List<SelectionGroup>, stage: ReviewS
         ) {
             Details(vm, row, at, rows.size) { stage.close() }
         }
-        AnimatedVisibility(
-            visible = shown && video && !(mine && player.failed),
-            modifier = Modifier.align(Alignment.BottomCenter),
-            enter = if (animationsOn) slideInVertically(motion.defaultSpatialSpec()) { it } else fadeIn(motion.fastEffectsSpec()),
-            exit = if (animationsOn) slideOutVertically(motion.fastSpatialSpec()) { it } else fadeOut(motion.fastEffectsSpec()),
-        ) {
-            VideoBar(
-                player,
-                vm.videoMuted,
-                vm::changeMuted,
-                // The insets and the offset count toward the height it slides by, so it leaves the screen entirely
-                Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(start = 16.dp, end = 16.dp, bottom = FloatingToolbarDefaults.ScreenOffset)
-                    .widthIn(max = 480.dp)
-                    .fillMaxWidth()
-                    // The toolbar takes no touches between its buttons, and one there would reach the video and hide the bar
-                    .pointerInput(Unit) {},
+        val ready = !vm.busy && !vm.scanning
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            // Above the bars while they show, and clear of the navigation bar while they don't
+            SnackbarHost(
+                snackbar,
+                if (shown) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
             )
+            AnimatedVisibility(
+                visible = shown,
+                enter = if (animationsOn) slideInVertically(motion.defaultSpatialSpec()) { it } else fadeIn(motion.fastEffectsSpec()),
+                exit = if (animationsOn) slideOutVertically(motion.fastSpatialSpec()) { it } else fadeOut(motion.fastEffectsSpec()),
+            ) {
+                Column(
+                    // The insets and the offset count toward the height the bars slide by, so they leave the screen entirely
+                    Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = FloatingToolbarDefaults.ScreenOffset)
+                        .widthIn(max = 480.dp)
+                        .fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // The toolbars take no touches between their buttons, and one there would reach the picture and hide them
+                    FolderToolbar(
+                        row.dest,
+                        vm.colorOf(row.dest),
+                        enabled = ready,
+                        onChange = { picking = true },
+                        onRemove = {
+                            // The viewer stays open on a neighbour, or closes with the last row
+                            val next = rows.getOrNull(at + 1) ?: rows.getOrNull(at - 1)
+                            vm.dropSelection(row)
+                            if (next != null) {
+                                stage.row = next
+                                stage.place()
+                            }
+                        },
+                        modifier = Modifier.pointerInput(Unit) {},
+                    )
+                    if (video && !(mine && player.failed)) {
+                        VideoBar(player, vm.videoMuted, vm::changeMuted, Modifier.fillMaxWidth().pointerInput(Unit) {})
+                    }
+                }
+            }
         }
+    }
+
+    if (picking) {
+        FolderSheet(
+            vm,
+            subtitle = row.file.name,
+            going = Store.pending[row.file.path].orEmpty().toSet(),
+            onTap = { dest ->
+                val from = row
+                val before = vm.retarget(listOf(row), dest.path)
+                if (before != null) {
+                    // The row now sits in another group, so the counter jumps and paging goes on from there
+                    vm.rowFor(from.file, dest.path)?.let { stage.row = it; stage.place() }
+                    offerUndo("Now going to ${dest.label}", before, from)
+                }
+            },
+            onHold = { dest ->
+                val changed = vm.toggleFolder(row, dest.path)
+                if (changed) vm.rowFor(row.file, row.dest)?.let { stage.row = it; stage.place() }
+                changed
+            },
+            onDismiss = { picking = false },
+        )
     }
 }
 
-/** The name, the place and the folder of the file on screen, in full, over a shade that keeps them readable on any picture. */
+/** The name and the place of the file on screen, in full, over a shade that keeps them readable on any picture. */
 @Composable
 private fun Details(vm: SiftViewModel, row: Selection, at: Int, count: Int, onClose: () -> Unit) {
     // With one album the place is only the folders under it, and a file at its top has none
     val place = vm.placeOf(row.file) ?: row.file.parentFile?.name
-    val label = Store.labelFor(row.dest)
     CompositionLocalProvider(LocalContentColor provides Color.White) {
         Row(
             Modifier.fillMaxWidth()
@@ -320,11 +376,6 @@ private fun Details(vm: SiftViewModel, row: Selection, at: Int, count: Int, onCl
                 if (place != null) {
                     Text(place, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.8f))
                 }
-                FolderPill(
-                    label,
-                    vm.colorOf(row.dest),
-                    Modifier.padding(top = 4.dp).clearAndSetSemantics { contentDescription = "Going to $label" },
-                )
             }
             Text(
                 "${(at + 1).grouped()} / ${count.grouped()}",

@@ -780,6 +780,66 @@ class SiftViewModel(app: Application) : AndroidViewModel(app) {
         syncPosition()
     }
 
+    /**
+     * Sends the photos of [rows] to [dest] alone, as a tap on the sorting screen does. Returns each changed
+     * photo's folders from before, for Undo, or null when nothing changed
+     */
+    fun retarget(rows: Collection<Selection>, dest: String): Map<String, List<String>>? {
+        if (busy || scanning) return null
+        val before = LinkedHashMap<String, List<String>>()
+        for (row in rows) {
+            val path = row.file.path
+            val had = Store.pending[path] ?: continue
+            if (had != listOf(dest)) before[path] = had
+        }
+        if (before.isEmpty()) return null
+        for (path in before.keys) setPending(path, listOf(dest))
+        selectionsChanged()
+        return before
+    }
+
+    /** Adds [dest] to the photo of [row] or takes it off, as a hold does. Its last folder stays, the X removes that */
+    fun toggleFolder(row: Selection, dest: String): Boolean {
+        if (busy || scanning) return false
+        val path = row.file.path
+        val had = Store.pending[path] ?: return false
+        if (had == listOf(dest)) return false
+        setPending(path, if (dest in had) had - dest else had + dest)
+        selectionsChanged()
+        return true
+    }
+
+    /** Takes several rows out of the selections at once, from the list's selection mode. */
+    fun dropSelections(rows: Collection<Selection>) {
+        if (busy || scanning) return
+        for (row in rows) {
+            val path = row.file.path
+            val had = Store.pending[path] ?: continue
+            if (row.dest in had) setPending(path, had - row.dest)
+        }
+        selectionsChanged()
+    }
+
+    /** Puts back what [retarget] returned. */
+    fun restoreFolders(before: Map<String, List<String>>) {
+        if (busy || scanning) return
+        for ((path, dests) in before) if (path in Store.pending) setPending(path, dests)
+        selectionsChanged()
+    }
+
+    /** A changed photo leaves one group for another, and only a regroup puts it where a reload would. */
+    private fun selectionsChanged() {
+        loadSelections()
+        syncPosition()
+    }
+
+    /** The row of [file] after a change: in [prefer] while it still goes there, else in its first folder. */
+    fun rowFor(file: File, prefer: String): Selection? {
+        val dests = Store.pending[file.path] ?: return null
+        val dest = if (prefer in dests) prefer else selectionGroups.firstOrNull { it.dest in dests }?.dest ?: return null
+        return selectionGroups.firstOrNull { it.dest == dest }?.rows?.firstOrNull { it.file == file }
+    }
+
     /** Drops every folder choice no Move has committed. */
     fun clearSelections() {
         if (busy || scanning) return

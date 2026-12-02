@@ -61,6 +61,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.activity.compose.BackHandler
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,6 +92,7 @@ import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.launch
 import moe.nikableh.sift.Dialog
 import moe.nikableh.sift.MoveRunner
 import moe.nikableh.sift.R
@@ -103,6 +111,35 @@ fun SelectionsScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
     var collapsed by rememberSaveable(stateSaver = KeySetSaver) { mutableStateOf(emptySet<String>()) }
     val allCollapsed = groups.all { it.dest in collapsed }
     val stage = remember { ReviewStage() }
+    // Keys of the rows picked by a long press. Any picked means the list is in selection mode
+    var picked by rememberSaveable(stateSaver = KeySetSaver) { mutableStateOf(emptySet<String>()) }
+    val selecting = picked.isNotEmpty()
+    // The rows the folder sheet acts on, kept from when it opened so it can close by itself after a change
+    var changing by remember { mutableStateOf<List<Selection>?>(null) }
+    val scope = rememberCoroutineScope()
+    // A Move, a clear or a change can take picked rows away
+    LaunchedEffect(groups) {
+        if (picked.isEmpty()) return@LaunchedEffect
+        val keys = groups.flatMapTo(HashSet()) { g -> g.rows.map { it.key() } }
+        picked = picked.filterTo(HashSet()) { it in keys }
+    }
+    BackHandler(enabled = selecting && stage.row == null) { picked = emptySet() }
+    // Here and not in the viewer, so closing the viewer doesn't take the Undo with it
+    val offerUndo: (String, Map<String, List<String>>, Selection?) -> Unit = { message, before, from ->
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(message, actionLabel = "Undo", duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) {
+                val shown = stage.row
+                vm.restoreFolders(before)
+                // The regroup rebuilds every row, so the viewer is pointed at the new one or it would close
+                if (shown != null) {
+                    val dest = if (from != null && shown.file == from.file) from.dest else shown.dest
+                    vm.rowFor(shown.file, dest)?.let { stage.row = it; stage.place() }
+                }
+            }
+        }
+    }
     val layoutDirection = LocalLayoutDirection.current
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
     val list = rememberLazyListState()
@@ -128,7 +165,18 @@ fun SelectionsScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
             modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
             contentWindowInsets = WindowInsets.safeDrawing,
             topBar = {
-                TopAppBar(
+                if (selecting) {
+                    SelectingBar(
+                        count = picked.size,
+                        enabled = ready,
+                        onDone = { picked = emptySet() },
+                        onChange = { changing = pickedRows(groups, picked) },
+                        onRemove = {
+                            vm.dropSelections(pickedRows(groups, picked))
+                            picked = emptySet()
+                        },
+                    )
+                } else TopAppBar(
                     // Ahead of the FAB, which TalkBack would otherwise reach only after every row
                     modifier = Modifier.semantics { isTraversalGroup = true; traversalIndex = -2f },
                     scrollBehavior = scroll,
@@ -155,10 +203,11 @@ fun SelectionsScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
             floatingActionButton = {
                 MoveFab(
                     vm,
-                    visible = vm.queued > 0 && !vm.scanning && MoveRunner.run == null,
+                    visible = vm.queued > 0 && !vm.scanning && MoveRunner.run == null && !selecting,
                 )
             },
-            snackbarHost = { SnackbarHost(snackbar) },
+            // The viewer shows its own above its toolbar, and two hosts would both show one snackbar
+            snackbarHost = { if (stage.row == null) SnackbarHost(snackbar) },
         ) { padding ->
             if (groups.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(padding).padding(32.dp), contentAlignment = Alignment.Center) {
@@ -214,6 +263,7 @@ fun SelectionsScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
                             }
                             // One photo can wait in several groups, so the path alone repeats
                             if (!folded) itemsIndexed(rows, key = { _, row -> row.key() }, contentType = { _, _ -> "photo" }) { i, row ->
+                                val key = row.key()
                                 SelectionRow(
                                     row,
                                     vm.placeOf(row.file),
@@ -222,6 +272,8 @@ fun SelectionsScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
                                     rows.size,
                                     stage,
                                     itemMotion(),
+                                    picked = if (selecting) key in picked else null,
+                                    onPick = { picked = if (key in picked) picked - key else picked + key },
                                     onPreview = { stage.row = row },
                                 ) { vm.dropSelection(row) }
                             }
@@ -230,8 +282,58 @@ fun SelectionsScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
                 }
             }
         }
-        ReviewViewer(vm, groups, stage, player)
+        ReviewViewer(vm, groups, stage, player, snackbar, offerUndo)
     }
+
+    changing?.let { rows ->
+        // Rings only the folders every picked file goes to
+        val going = rows.map { Store.pending[it.file.path].orEmpty().toSet() }.reduceOrNull { a, b -> a intersect b }.orEmpty()
+        val count = rows.distinctBy { it.file.path }.size
+        FolderSheet(
+            vm,
+            subtitle = items(count),
+            going = going,
+            onTap = { dest ->
+                val before = vm.retarget(rows, dest.path)
+                picked = emptySet()
+                if (before != null) offerUndo("${items(before.size).replaceFirstChar { it.uppercase() }} now going to ${dest.label}", before, null)
+            },
+            onHold = null,
+            onDismiss = { changing = null },
+        )
+    }
+}
+
+/** The picked rows, in list order. */
+private fun pickedRows(groups: List<SelectionGroup>, picked: Set<String>): List<Selection> =
+    groups.flatMap { g -> g.rows.filter { it.key() in picked } }
+
+/** The app bar while rows are picked: how many, and what can be done to all of them. */
+@Composable
+private fun SelectingBar(count: Int, enabled: Boolean, onDone: () -> Unit, onChange: () -> Unit, onRemove: () -> Unit) {
+    TopAppBar(
+        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        title = { Text("${count.grouped()} selected", Modifier.semantics { heading() }) },
+        navigationIcon = {
+            IconButton(onClick = onDone, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_close), "Done selecting") }
+        },
+        actions = {
+            FilledTonalButton(
+                onClick = onChange,
+                enabled = enabled,
+                shapes = ButtonDefaults.shapes(),
+                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+            ) {
+                Icon(painterResource(R.drawable.ic_arrow_forward), null, Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text("Change folder")
+            }
+            IconButton(onClick = onRemove, enabled = enabled, shapes = IconButtonDefaults.shapes()) {
+                Icon(painterResource(R.drawable.ic_clear_all), "Remove from selections")
+            }
+        },
+    )
 }
 
 /** Where [row] sits in the list, counting the group headers, or null while its group is folded. */
@@ -317,49 +419,84 @@ private fun SelectionRow(
     count: Int,
     stage: ReviewStage,
     modifier: Modifier,
+    picked: Boolean?,
+    onPick: () -> Unit,
     onPreview: () -> Unit,
     onRemove: () -> Unit,
 ) {
     // Hidden only once the viewer is up, so the thumbnail stays while the full picture decodes
     val previewing = stage.row === row && stage.raised
     DisposableEffect(stage, row) { onDispose { stage.thumbs.remove(row) } }
+    val shapes = ListItemDefaults.segmentedShapes(index = index, count = count)
+    // Not list padding, which would also push in the header, a list item with the same inset of its own
+    val inset = modifier.padding(horizontal = 16.dp)
+    val leading: @Composable () -> Unit = { Thumbnail(row, stage, previewing, picked == true) }
+    val supporting: (@Composable () -> Unit)? = place?.let { { Text(it, maxLines = 1, overflow = TextOverflow.StartEllipsis) } }
+    val name: @Composable () -> Unit = { Text(row.file.name, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+    if (picked != null) {
+        SegmentedListItem(
+            checked = picked,
+            onCheckedChange = { onPick() },
+            shapes = shapes,
+            colors = segmentColors(),
+            modifier = inset,
+            leadingContent = leading,
+            trailingContent = { Checkbox(checked = picked, onCheckedChange = null) },
+            supportingContent = supporting,
+            content = name,
+        )
+        return
+    }
     SegmentedListItem(
         onClick = onPreview,
-        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        onLongClick = onPick,
+        onLongClickLabel = "Select",
+        shapes = shapes,
         colors = segmentColors(),
-        modifier = modifier
-            // Not list padding, which would also push in the header, a list item with the same inset of its own
-            .padding(horizontal = 16.dp)
+        modifier = inset
             // SegmentedListItem takes no click label, and TalkBack would otherwise announce a bare "activate"
             .semantics { onClick(label = "Preview") { onPreview(); true } },
-        leadingContent = {
-            // List spec leading media sizes: 114x64dp for a video, 56dp for an image
-            Box(
-                (if (Scanner.isVideo(row.file.name)) Modifier.size(width = 114.dp, height = 64.dp) else Modifier.size(56.dp))
-                    .onGloballyPositioned {
-                        stage.thumbs[row] = it
-                        if (stage.row === row) stage.place()
-                    },
-            ) {
-                AnimatedVisibility(!previewing, enter = fadeIn(), exit = fadeOut()) {
-                    AsyncImage(
-                        model = row.file,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(MaterialTheme.shapes.small)
-                            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                    )
-                }
-            }
-        },
+        leadingContent = leading,
         trailingContent = {
             IconButton(onClick = onRemove, enabled = enabled, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_close), "Remove ${row.file.name} from selections") }
         },
         // With several albums the one it comes from. With subfolders included, the folders under that
-        supportingContent = place?.let { { Text(it, maxLines = 1, overflow = TextOverflow.StartEllipsis) } },
-    ) { Text(row.file.name, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+        supportingContent = supporting,
+        content = name,
+    )
+}
+
+/** The row's picture, which the viewer grows out of. A picked row shows a check in its place */
+@Composable
+private fun Thumbnail(row: Selection, stage: ReviewStage, previewing: Boolean, picked: Boolean) {
+    // List spec leading media sizes: 114x64dp for a video, 56dp for an image
+    Box(
+        (if (Scanner.isVideo(row.file.name)) Modifier.size(width = 114.dp, height = 64.dp) else Modifier.size(56.dp))
+            .onGloballyPositioned {
+                stage.thumbs[row] = it
+                if (stage.row === row) stage.place()
+            },
+    ) {
+        AnimatedVisibility(!previewing && !picked, enter = fadeIn(), exit = fadeOut()) {
+            AsyncImage(
+                model = row.file,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            )
+        }
+        AnimatedVisibility(picked, Modifier.align(Alignment.Center), enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
+            Box(
+                Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(R.drawable.ic_check), null, tint = MaterialTheme.colorScheme.onPrimary)
+            }
+        }
+            }
 }
 
 /** Height of the small extended FAB, which material3 doesn't expose. */
