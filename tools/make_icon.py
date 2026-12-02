@@ -11,7 +11,10 @@ RES = os.path.join(os.path.dirname(__file__), '..', 'app', 'src', 'main', 'res')
 # Everything is drawn on the 108 x 108 adaptive icon canvas, then shrunk into the safe zone
 SCALE, SHIFT_Y = 0.78, -1.5
 
-BLUE, AMBER, CORAL = '#5B8DF8', '#FFC247', '#FF7B6B'
+BLUE, AMBER, CORAL = '#2196F3', '#FFC107', '#F44336'
+# The sky stays pale so the print never merges with the blue folder behind it, which leaves the sun's
+# saturation to carry its contrast
+SKY, SUN_FILL, HILL_BACK_FILL, HILL_FRONT_FILL, OUTLINE = '#E3F2FD', '#FF5722', '#81C784', '#4CAF50', '#90CAF9'
 LEFT, RIGHT, BOTTOM = 23.0, 85.0, 92.0
 ROUND = 2.2                      # corner radius of the folders
 PHOTO = (57.0, 38.0, 31.0, 35.0, 9.0)   # centre x, centre y, width, height, tilt in degrees
@@ -123,10 +126,10 @@ def folder_shape(points, colour, pad, alpha=None):
 
 # ---- colour foreground ----
 picture = ('            <group>\n                <clip-path android:pathData="%s" />\n' % WINDOW
-           + shape(WINDOW, '#CFE3FF', 16) + shape(SUN, '#FFAE1A', 16)
-           + shape(HILL_BACK, '#6FCB8C', 16) + shape(HILL_FRONT, '#3FAE6A', 16) + '            </group>\n')
+           + shape(WINDOW, SKY, 16) + shape(SUN, SUN_FILL, 16)
+           + shape(HILL_BACK, HILL_BACK_FILL, 16) + shape(HILL_FRONT, HILL_FRONT_FILL, 16) + '            </group>\n')
 # The print is white on a white background, so this outline is all that separates the two
-print_ = shape(PRINT, '#FFFFFF', 12, stroke='#8E9FD9', stroke_width=1.4) + picture
+print_ = shape(PRINT, '#FFFFFF', 12, stroke=OUTLINE, stroke_width=1.4) + picture
 
 
 def indent(text, by):
@@ -268,11 +271,11 @@ def standing(name, points, colour, pad):
 
 PHOTO_PARTS = ['print', 'window', 'sun', 'hill_back', 'hill_front']
 # Every part of the print starts see-through and fades in as it falls
-anim_print = (shape(PRINT, '#FFFFFF', 16, alpha='0', stroke='#8E9FD9', stroke_width=1.4, name='print')
+anim_print = (shape(PRINT, '#FFFFFF', 16, alpha='0', stroke=OUTLINE, stroke_width=1.4, name='print')
               + '                <group>\n                    <clip-path android:pathData="%s" />\n' % WINDOW
-              + shape(WINDOW, '#CFE3FF', 20, alpha='0', name='window') + shape(SUN, '#FFAE1A', 20, alpha='0', name='sun')
-              + shape(HILL_BACK, '#6FCB8C', 20, alpha='0', name='hill_back')
-              + shape(HILL_FRONT, '#3FAE6A', 20, alpha='0', name='hill_front') + '                </group>\n')
+              + shape(WINDOW, SKY, 20, alpha='0', name='window') + shape(SUN, SUN_FILL, 20, alpha='0', name='sun')
+              + shape(HILL_BACK, HILL_BACK_FILL, 20, alpha='0', name='hill_back')
+              + shape(HILL_FRONT, HILL_FRONT_FILL, 20, alpha='0', name='hill_front') + '                </group>\n')
 
 up0, scale0, tilt0 = PHOTO_FROM
 anim_photo = named('photo_drop', 8, [('pivotX', f(cx)), ('pivotY', f(cy)), ('translateY', f(up0)),
