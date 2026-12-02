@@ -54,6 +54,9 @@ class MainActivity : ComponentActivity() {
     private fun styleSystemBars() {
         val bars = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        // An auto style turns contrast enforcement on, and HyperOS then lays a white scrim
+        // over the folder tray even with gesture navigation
+        window.isNavigationBarContrastEnforced = false
     }
 
     override fun onResume() {
