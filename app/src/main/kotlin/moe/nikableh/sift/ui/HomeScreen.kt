@@ -2,22 +2,17 @@ package moe.nikableh.sift.ui
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Transition
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.updateTransition
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,13 +29,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -48,43 +44,51 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroup
 import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.rememberTooltipState
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CollectionInfo
@@ -99,12 +103,13 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import java.io.File
+import kotlinx.coroutines.launch
 import moe.nikableh.sift.AlbumStat
+import moe.nikableh.sift.Dest
 import moe.nikableh.sift.Dialog
 import moe.nikableh.sift.R
 import moe.nikableh.sift.Screen
@@ -157,6 +162,8 @@ fun PaneSwap(
 private fun Home(vm: SiftViewModel, snackbar: SnackbarHostState) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val content = rememberScrollState()
+        var albumsOpen by rememberSaveable { mutableStateOf(false) }
+        var orderOpen by rememberSaveable { mutableStateOf(false) }
         val scroll = TopAppBarDefaults.pinnedScrollBehavior()
         val direction = LocalLayoutDirection.current
         val title = @Composable {
@@ -174,7 +181,16 @@ private fun Home(vm: SiftViewModel, snackbar: SnackbarHostState) {
         }
         Scaffold(
             modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-            topBar = { TopAppBar(title = title, actions = { about() }, scrollBehavior = scroll) },
+            topBar = {
+                TopAppBar(
+                    title = title,
+                    actions = {
+                        UndoBatchAction(vm)
+                        about()
+                    },
+                    scrollBehavior = scroll,
+                )
+            },
             bottomBar = { Actions(vm) },
             snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
@@ -187,189 +203,169 @@ private fun Home(vm: SiftViewModel, snackbar: SnackbarHostState) {
                 Modifier.fillMaxSize()
                     .padding(start = start, end = end, bottom = padding.calculateBottomPadding())
                     .verticalScroll(content)
-                    .padding(top = padding.calculateTopPadding())
-                    .padding(horizontal = margin),
+                    .padding(top = padding.calculateTopPadding()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                MediaManagementCard(vm)
-                AlbumCard(vm)
-                DestinationsCard(vm)
-                vm.lastBatchInfo?.let { batch ->
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "Last batch moved ${files(batch.moved)}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = { if (!vm.preparing) vm.dialog = Dialog.ConfirmUndoBatch(batch) }) {
-                            if (vm.preparing) {
-                                Loading(Modifier.size(24.dp).semantics { contentDescription = "Getting ready to move back" })
-                            } else {
-                                Text("Undo")
-                            }
-                        }
-                    }
-                }
+                val cards = Modifier.padding(horizontal = margin)
+                if (!vm.manageMedia) Box(cards) { MediaManagementCard(vm) }
+                AlbumHero(vm, cards)
+                Tiles(vm, cards, onAlbums = { albumsOpen = true }, onOrder = { orderOpen = true })
                 Spacer(Modifier.height(8.dp))
             }
         }
-    }
-}
-
-/** Past this many the names stop telling the folders apart at a glance, and the card outgrows the album's. */
-private const val SHOWN_DESTS = 8
-
-/** Where photos can go, in the colours of the sorting buttons. The way into destination setup. */
-@Composable
-private fun DestinationsCard(vm: SiftViewModel) {
-    val dests = vm.dests
-    Card(
-        onClick = { vm.open(Screen.Setup) },
-        modifier = Modifier.semantics {
-            role = Role.Button
-            onClick(label = "Change destinations", action = null)
-        },
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (dests.size == 1) "Sorting into 1 destination" else "Sorting into ${dests.size} destinations",
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(painterResource(R.drawable.ic_keyboard_arrow_right), null)
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                dests.take(SHOWN_DESTS).forEach { dest ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Dot(folderColor(dest.color).dot())
-                        Spacer(Modifier.width(6.dp))
-                        Text(dest.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                if (dests.size > SHOWN_DESTS) {
-                    Text(
-                        "+${dests.size - SHOWN_DESTS} more",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/** The albums being sorted, with how many photos they hold. Albums are added, removed and read from here. */
-@Composable
-private fun AlbumCard(vm: SiftViewModel) {
-    if (vm.sources.isEmpty()) return
-    val active = vm.activeAlbums
-    // A sorted album holds nothing to count
-    val albums = vm.albumStats.filter { it.path in active }
-    // The rows match the albums only once those have been read. Until then the row waits disabled, so the
-    // cards below don't jump when reading ends. Later reads keep it open, since its own controls start them
-    val read = albums.map { it.path } == active
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-    ) {
-        AlbumHeader(vm, Modifier.padding(16.dp))
-        // The default outlineVariant all but vanishes on the card's primaryContainer
-        HorizontalDivider(color = MaterialTheme.colorScheme.background)
-        Details(vm, albums, enabled = read)
+        if (albumsOpen && vm.sources.isNotEmpty()) AlbumsSheet(vm, onDismiss = { albumsOpen = false })
+        if (orderOpen && vm.sources.isNotEmpty()) OrderSheet(vm, onDismiss = { orderOpen = false })
     }
 }
 
 /**
- * One album by its cover, name, count and path. Several by a stack of covers, their number, the count
- * and their names
+ * Undo for the last Move, in the bar once there is one. In the bar it takes no height, so Home still fits the screen
+ * with the queue's two buttons under it. The dialog it opens says how many files go back
  */
 @Composable
-private fun AlbumHeader(vm: SiftViewModel, modifier: Modifier) {
+private fun UndoBatchAction(vm: SiftViewModel) {
+    val batch = vm.lastBatchInfo ?: return
+    val label = "Undo last batch"
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState(),
+    ) {
+        IconButton(
+            onClick = { if (!vm.preparing) vm.dialog = Dialog.ConfirmUndoBatch(batch) },
+            shapes = IconButtonDefaults.shapes(),
+            colors = IconButtonDefaults.iconButtonVibrantColors(),
+        ) {
+            if (vm.preparing) {
+                Loading(Modifier.size(24.dp).semantics { contentDescription = "Getting ready to move back" })
+            } else {
+                Icon(painterResource(R.drawable.ic_history), label)
+            }
+        }
+    }
+}
+
+/**
+ * The albums as one coloured block: how much waits to be sorted, whose covers, and the way to add more.
+ * Below it everything else on Home is a tile, so this is the one place the albums' own colour shows
+ */
+@Composable
+private fun AlbumHero(vm: SiftViewModel, modifier: Modifier) {
+    if (vm.sources.isEmpty()) return
     val sources = vm.shownAlbums
     val single = sources.singleOrNull()
-    val covers = if (single != null) listOf(vm.photos.firstOrNull()?.file) else sources.take(3).map { vm.statOf(it)?.cover }
+    val scheme = MaterialTheme.colorScheme
+    val accent = if (isSystemInDarkTheme()) scheme.primary.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.3f)
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = scheme.primaryContainer) {
+        Box {
+            // Decoration only. It fills the card's box without sizing it, and the card's shape crops it
+            Box(Modifier.matchParentSize()) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).offset(54.dp, (-46).dp).requiredSize(220.dp)
+                        .clip(MaterialShapes.Cookie9Sided.toShape()).background(accent),
+                )
+            }
+            BoxWithConstraints(Modifier.padding(20.dp)) {
+                // Beside the covers the count only gets the rest of the row, so at large font sizes it goes under them
+                val beside = maxWidth - 140.dp >= 140.dp * LocalDensity.current.fontScale
+                val count = @Composable { modifier: Modifier -> HeroCount(vm, single, sources.size, modifier) }
+                Column {
+                    if (beside) {
+                        Row(verticalAlignment = Alignment.Top) {
+                            count(Modifier.weight(1f))
+                            Spacer(Modifier.width(12.dp))
+                            HeroCovers(vm, sources, single)
+                        }
+                    } else {
+                        HeroCovers(vm, sources, single)
+                        Spacer(Modifier.height(16.dp))
+                        count(Modifier)
+                    }
+                    Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // The folder name is already above, so the middle of a long path is the part to lose
+                        Text(
+                            single ?: albumNames(sources),
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = if (single != null) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Button(onClick = { vm.pickAlbums() }, shapes = ButtonDefaults.shapes()) {
+                            Icon(painterResource(R.drawable.ic_add), null, Modifier.size(ButtonDefaults.IconSize))
+                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                            Text("Add albums")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Which albums, then how many items they hold as the headline, or that they are being read */
+@Composable
+private fun HeroCount(vm: SiftViewModel, single: String?, albums: Int, modifier: Modifier) {
+    val total = vm.photos.size
+    Column(modifier) {
+        Text(
+            single?.let { File(it).name } ?: "$albums albums",
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { heading() },
+        )
+        // TalkBack announces a live region most reliably when the changed text is its own
+        Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+            // As tall as the number, so the card keeps its height when reading ends
+            Box(Modifier.heightIn(min = 52.dp), contentAlignment = Alignment.CenterStart) {
+                when {
+                    vm.scanning -> Loading(Modifier.size(48.dp))
+                    vm.allSorted -> Text("All sorted", style = MaterialTheme.typography.headlineMediumEmphasized)
+                    total == 0 -> Text("No items", style = MaterialTheme.typography.headlineMediumEmphasized)
+                    else -> Text(total.grouped(), style = MaterialTheme.typography.displayMediumEmphasized, maxLines = 1)
+                }
+            }
+            Text(
+                when {
+                    vm.scanning -> if (single != null) "Reading the album" else "Reading the albums"
+                    vm.allSorted -> "Nothing left to sort"
+                    total == 0 -> "Nothing to sort here"
+                    total == 1 -> "item to sort"
+                    else -> "items to sort"
+                },
+                style = MaterialTheme.typography.titleMedium,
+            )
+        }
+    }
+}
+
+/**
+ * The first album's cover cut to the cookie the empty states use, with the next two as small round covers on it.
+ * The boxes are drawn before the read, so the card keeps its height
+ */
+@Composable
+private fun HeroCovers(vm: SiftViewModel, sources: List<String>, single: String?) {
     val placeholder = when {
         vm.scanning -> null
         vm.allSorted -> R.drawable.ic_check
         else -> R.drawable.ic_photo_library
     }
-    val total = vm.photos.size
-    BoxWithConstraints(modifier) {
-        // Beside the cover the name only gets the rest of the row, a few letters a line at large
-        // font sizes, so then it goes under the cover
-        val beside = maxWidth - 152.dp >= 120.dp * LocalDensity.current.fontScale
-        val titles = @Composable { modifier: Modifier ->
-            Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    single?.let { File(it).name } ?: "${sources.size} albums",
-                    modifier = Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.headlineSmallEmphasized,
-                    maxLines = if (beside) 2 else 3,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val count = MaterialTheme.typography.titleSmall
-                // TalkBack announces a live region most reliably when the changed text is its own
-                Box(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-                    if (vm.scanning) {
-                        val reading = if (single != null) "Reading the album" else "Reading the albums"
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Loading(Modifier.size(24.dp).semantics { contentDescription = reading })
-                            Spacer(Modifier.width(6.dp))
-                            Text(reading, style = count, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    } else {
-                        val holds = when {
-                            vm.allSorted -> "All sorted"
-                            total == 0 -> "No items"
-                            else -> items(total)
-                        }
-                        // As tall as the reading line it replaces, so the card keeps its height
-                        Text(
-                            holds,
-                            modifier = Modifier.heightIn(min = 24.dp).wrapContentHeight(Alignment.CenterVertically),
-                            style = count,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                if (single != null) {
-                    // The folder name is already above, so the middle of a long path is the part to lose
-                    Text(single, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-                } else {
-                    Text(albumNames(sources), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-        val add = @Composable {
-            FilledIconButton(
-                onClick = { vm.pickAlbums() },
-                shapes = IconButtonDefaults.shapes(),
-            ) {
-                Icon(painterResource(R.drawable.ic_add), "Add albums")
-            }
-        }
-        if (beside) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Covers(covers, placeholder)
-                Spacer(Modifier.width(16.dp))
-                titles(Modifier.weight(1f))
-                add()
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Covers(covers, placeholder)
-                    Spacer(Modifier.weight(1f))
-                    add()
-                }
-                titles(Modifier)
-            }
+    val first = if (single != null) vm.photos.firstOrNull()?.file else vm.statOf(sources[0])?.cover
+    val others = if (single != null) emptyList() else sources.drop(1).take(2).map { vm.statOf(it)?.cover }
+    val ring = MaterialTheme.colorScheme.primaryContainer
+    Box(if (others.isEmpty()) Modifier.size(104.dp) else Modifier.size(128.dp, 122.dp)) {
+        Cover(first, placeholder, Modifier.size(104.dp), MaterialShapes.Cookie9Sided.toShape())
+        others.forEachIndexed { i, file ->
+            Cover(
+                file,
+                placeholder,
+                Modifier.offset(66.dp + 26.dp * i, 84.dp).size(38.dp)
+                    .border(3.dp, ring, CircleShape)
+                    // The ring would draw over the cover's own outline, so the cover sits inside it
+                    .padding(3.dp),
+                CircleShape,
+            )
         }
     }
 }
@@ -380,38 +376,15 @@ private fun albumNames(sources: List<String>): String {
     return if (names.size <= 4) names.joinToString(", ") else "${names[0]}, ${names[1]}, and ${names.size - 2} more"
 }
 
-/** One cover as it is, two or three fanned out with the first album's on top. */
-@Composable
-private fun Covers(files: List<File?>, @DrawableRes placeholder: Int?) {
-    val n = files.size
-    if (n == 1) {
-        Cover(files[0], placeholder, Modifier.size(88.dp), MaterialTheme.shapes.large)
-        return
-    }
-    val side = if (n == 2) 60.dp else 56.dp
-    val stepX = if (n == 2) 20.dp else 16.dp
-    val stepY = if (n == 2) 12.dp else 8.dp
-    val shape = MaterialTheme.shapes.medium
-    Box(Modifier.size(side + stepX * (n - 1), side + stepY * (n - 1))) {
-        // Drawn back to front. A ring in the card's colour keeps the covers apart
-        for (k in 0 until n) {
-            Cover(
-                files[n - 1 - k],
-                placeholder,
-                Modifier.offset(stepX * k, stepY * (n - 1 - k)).size(side)
-                    .border(2.dp, MaterialTheme.colorScheme.primaryContainer, shape),
-                shape,
-            )
-        }
-    }
-}
-
-/** Square like a gallery thumbnail. The box is drawn before the read so the card keeps its height */
+/** Square like a gallery thumbnail, or in the hero's shapes. The box is drawn before the read so rows keep their height */
 @Composable
 private fun Cover(file: File?, @DrawableRes placeholder: Int?, modifier: Modifier, shape: Shape) {
     Box(
-        // An album without a photo to show gets a blank cover, which needs to stand off the card
-        modifier.clip(shape).background(cardInsetColor()),
+        // An album without a photo to show gets a blank cover, which needs to stand off what it sits on.
+        // The outline keeps pale photos, like screenshots, from melting into the card or the page. A one-pixel
+        // line turns into half-covered pixels along the rounded corners and fades out there, so it is half a dp
+        modifier.clip(shape).background(MaterialTheme.colorScheme.surface)
+            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, shape),
         contentAlignment = Alignment.Center,
     ) {
         if (file != null) {
@@ -428,110 +401,305 @@ private fun Cover(file: File?, @DrawableRes placeholder: Int?, modifier: Modifie
 }
 
 /**
- * Each album with its count and a way to remove it, the sorted albums and the read options, behind a line that
- * unfolds them. Folded is how it starts, so the card is the same height at any number of albums and Home fits a
- * screen. Whether it is unfolded is kept
+ * Tiles sit one tone below the page in light and above it in dark, the far end of the ramp in each theme, so they
+ * stand apart from the page either way. lithlog uses the same rule for its cards
  */
 @Composable
-private fun Details(vm: SiftViewModel, albums: List<AlbumStat>, enabled: Boolean) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    // A row that waits for the albums stays folded, whatever was kept
-    val open = expanded && enabled
-    val content = MaterialTheme.colorScheme.onPrimaryContainer
-    // The default disabled onSurface reads as grey on the card's primaryContainer
-    val disabled = content.copy(alpha = 0.38f)
-    val label = if (open) "Hide details" else "Show details"
-    val motion = MaterialTheme.motionScheme
-    val arrow by animateFloatAsState(if (open) 180f else 0f, motion.fastSpatialSpec())
-    Column {
-        // As wide as the card, so the label sits on the card's margin and the press highlight reaches its edges
-        ListItem(
-            onClick = { expanded = !expanded },
-            enabled = enabled,
-            modifier = Modifier.semantics {
-                onClick(label = label, action = null)
-                stateDescription = if (open) "Expanded" else "Collapsed"
-            },
-            colors = ListItemDefaults.colors(
-                containerColor = Color.Transparent,
-                contentColor = content,
-                trailingContentColor = content,
-                disabledContainerColor = Color.Transparent,
-                disabledContentColor = disabled,
-                disabledTrailingContentColor = disabled,
-            ),
-            trailingContent = {
-                Box(
-                    Modifier.clip(CircleShape)
-                        .background(if (open) MaterialTheme.colorScheme.surfaceContainer else Color.Transparent)
-                        .padding(4.dp),
-                ) { Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.rotate(arrow)) }
-            },
-        ) { Text("Details") }
-        // From the top, so the rows stay in place under the growing clip instead of sliding down with its edge
-        AnimatedVisibility(
-            open,
-            enter = expandVertically(motion.defaultSpatialSpec(), expandFrom = Alignment.Top) +
-                fadeIn(motion.defaultEffectsSpec()),
-            exit = shrinkVertically(motion.defaultSpatialSpec(), shrinkTowards = Alignment.Top) +
-                fadeOut(motion.fastEffectsSpec()),
-        ) {
-            Column {
-                // The checked subfolder row keeps the card's colours too, since its switch already shows the state
-                val colors = ListItemDefaults.colors(
-                    containerColor = Color.Transparent,
-                    contentColor = content,
-                    supportingContentColor = content,
-                    trailingContentColor = content,
-                    selectedContainerColor = Color.Transparent,
-                    selectedContentColor = content,
-                    selectedSupportingContentColor = content,
-                    selectedTrailingContentColor = content,
-                )
-                val sorted = vm.sortedAlbums
-                Column(Modifier.padding(top = 4.dp, bottom = 8.dp)) {
-                    if (albums.isNotEmpty()) {
-                        Column(Modifier.semantics { collectionInfo = CollectionInfo(albums.size, 1) }) {
-                            albums.forEachIndexed { index, album -> AlbumRow(vm, album, index, colors) }
-                        }
+private fun tileColor(): Color =
+    if (isSystemInDarkTheme()) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow
+
+/** The albums, the destinations and the two read options, two by two. Rows grow together at large font sizes */
+@Composable
+private fun Tiles(vm: SiftViewModel, modifier: Modifier, onAlbums: () -> Unit, onOrder: () -> Unit) {
+    if (vm.sources.isEmpty()) return
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AlbumsTile(vm, Modifier.weight(1f).fillMaxHeight(), onAlbums)
+            DestinationsTile(vm, Modifier.weight(1f).fillMaxHeight())
+        }
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SubfoldersTile(vm, Modifier.weight(1f).fillMaxHeight())
+            OrderTile(vm, Modifier.weight(1f).fillMaxHeight(), onOrder)
+        }
+    }
+}
+
+/** A picture or icons at the top, a title and a line under it at the bottom */
+@Composable
+private fun TileContent(top: @Composable () -> Unit, title: String, subtitle: String, subtitleColor: Color) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        top()
+        Column(Modifier.padding(top = 16.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = subtitleColor, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+private val TileHeight = 156.dp
+
+@Composable
+private fun AlbumsTile(vm: SiftViewModel, modifier: Modifier, onClick: () -> Unit) {
+    val sources = vm.shownAlbums
+    val color = tileColor()
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = TileHeight).semantics { onClick(label = "Show albums", action = null) },
+        shape = MaterialTheme.shapes.extraLarge,
+        color = color,
+        contentColor = scheme.onSurface,
+    ) {
+        TileContent(
+            top = {
+                val covers = sources.take(3).map { path ->
+                    if (sources.size == 1) vm.photos.firstOrNull()?.file else vm.statOf(path)?.cover
+                }
+                Box(Modifier.size(44.dp + 22.dp * (covers.size - 1), 44.dp)) {
+                    // Drawn back to front, the first album on top, each ringed in the tile's colour
+                    for (k in covers.indices.reversed()) {
+                        Cover(
+                            covers[k],
+                            R.drawable.ic_photo_library,
+                            Modifier.offset(22.dp * k, 0.dp).size(44.dp).border(3.dp, color, CircleShape).padding(3.dp),
+                            CircleShape,
+                        )
                     }
-                    if (sorted.isNotEmpty()) SortedRow(vm, sorted, colors)
                 }
-                // Inset, because it splits related content inside the open card. The full-width line above marks the fold
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.background)
-                Column(Modifier.padding(top = 8.dp, bottom = 16.dp)) {
-                    val several = vm.shownAlbums.size > 1
-                    ListItem(
-                        checked = vm.recursive,
-                        onCheckedChange = { vm.changeRecursive(it) },
-                        colors = colors,
-                        supportingContent = {
-                            Text(if (several) "Of every album. Destination folders inside them are left out" else "Destination folders inside it are left out")
-                        },
-                        trailingContent = { Switch(checked = vm.recursive, onCheckedChange = null) },
-                    ) { Text("Include subfolders") }
-                    ListItem(
-                        colors = colors,
-                        supportingContent = {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OrderButtons(vm)
-                                if (several) Text("All albums are sorted as one list")
-                            }
-                        },
-                    ) { Text("Order") }
+            },
+            title = if (sources.size == 1) "1 album" else "${sources.size} albums",
+            subtitle = if (vm.sortedAlbums.isEmpty()) "Add or remove" else "${vm.sortedAlbums.size} sorted",
+            subtitleColor = scheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun DestinationsTile(vm: SiftViewModel, modifier: Modifier) {
+    val dests = vm.dests
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = { vm.open(Screen.Setup) },
+        modifier = modifier.heightIn(min = TileHeight).semantics { onClick(label = "Change destinations", action = null) },
+        shape = MaterialTheme.shapes.extraLarge,
+        color = tileColor(),
+        contentColor = scheme.onSurface,
+    ) {
+        TileContent(
+            top = { MiniButtons(dests) },
+            title = if (dests.size == 1) "1 destination" else "${dests.size} destinations",
+            subtitle = "Add, arrange, rename",
+            subtitleColor = scheme.onSurfaceVariant,
+        )
+    }
+}
+
+/**
+ * The sorting buttons in miniature, two by two in their own tile colours and labels, as Destinations and the panel
+ * under the photo draw them. Past four the last cell counts the rest
+ */
+@Composable
+private fun MiniButtons(dests: List<Dest>) {
+    val shown = if (dests.size <= 4) dests else dests.take(3)
+    val more = dests.size - shown.size
+    val scheme = MaterialTheme.colorScheme
+    val cells = shown.map { MiniCell(it.label, folderColor(it.color).tile(), folderColor(it.color).ink()) } +
+        if (more > 0) listOf(MiniCell("+$more", scheme.surfaceContainerHighest, scheme.onSurfaceVariant)) else emptyList()
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        cells.chunked(2).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                row.forEach { MiniButton(it, Modifier.weight(1f)) }
+                if (row.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+private class MiniCell(val label: String, val color: Color, val ink: Color)
+
+@Composable
+private fun MiniButton(cell: MiniCell, modifier: Modifier) {
+    Box(
+        modifier.heightIn(min = 28.dp).clip(MaterialTheme.shapes.small).background(cell.color).padding(horizontal = 6.dp, vertical = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(cell.label, style = MaterialTheme.typography.labelMedium, color = cell.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * A toggle as a tile: primaryContainer while subfolders are read, the plain tile colour while they aren't.
+ * It has no ripple. A ripple only fades after the finger lifts, which is when the switch flips, so the two never
+ * landed together. The press shows in the switch's thumb instead, and on release the thumb, the tile's colour and a
+ * toggle haptic all change at once
+ */
+@Composable
+private fun SubfoldersTile(vm: SiftViewModel, modifier: Modifier) {
+    val on = vm.recursive
+    val scheme = MaterialTheme.colorScheme
+    val haptic = LocalHapticFeedback.current
+    val press = remember { MutableInteractionSource() }
+    val effects = MaterialTheme.motionScheme.fastEffectsSpec<Color>()
+    val color by animateColorAsState(if (on) scheme.primaryContainer else tileColor(), effects)
+    val content by animateColorAsState(if (on) scheme.onPrimaryContainer else scheme.onSurface, effects)
+    val secondary by animateColorAsState(if (on) scheme.onPrimaryContainer else scheme.onSurfaceVariant, effects)
+    Surface(
+        modifier = modifier.heightIn(min = TileHeight)
+            .toggleable(value = on, interactionSource = press, indication = null, role = Role.Switch) {
+                // The lock dialog can refuse turning off, so the haptic follows the state that results
+                vm.changeRecursive(it)
+                if (vm.recursive == it) haptic.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+            },
+        shape = MaterialTheme.shapes.extraLarge,
+        color = color,
+        contentColor = content,
+    ) {
+        TileContent(
+            top = {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(painterResource(R.drawable.ic_account_tree), null)
+                    Spacer(Modifier.weight(1f))
+                    Switch(checked = on, onCheckedChange = null, interactionSource = press)
                 }
+            },
+            title = "Subfolders",
+            subtitle = if (on) "Included" else "Left out",
+            subtitleColor = secondary,
+        )
+    }
+}
+
+private class Order(val value: Int, val label: String, val detail: String)
+
+private val orders = listOf(
+    Order(Store.ORDER_NEWEST, "Newest first", "The latest photos and videos come first"),
+    Order(Store.ORDER_OLDEST, "Oldest first", "The earliest photos and videos come first"),
+    Order(Store.ORDER_NAME, "By name", "In file name order"),
+)
+
+/** The order as a tertiary tile. It opens a sheet, like the albums tile */
+@Composable
+private fun OrderTile(vm: SiftViewModel, modifier: Modifier, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = TileHeight).semantics { onClick(label = "Change order", action = null) },
+        shape = MaterialTheme.shapes.extraLarge,
+        color = scheme.tertiaryContainer,
+        contentColor = scheme.onTertiaryContainer,
+    ) {
+        TileContent(
+            top = { Icon(painterResource(R.drawable.ic_sort), null) },
+            title = (orders.firstOrNull { it.value == vm.order } ?: orders[0]).label,
+            subtitle = "Order",
+            subtitleColor = scheme.onTertiaryContainer,
+        )
+    }
+}
+
+/** The three orders as a single choice. Choosing one applies it and closes the sheet */
+@Composable
+private fun OrderSheet(vm: SiftViewModel, onDismiss: () -> Unit) {
+    val state = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+    val scope = rememberCoroutineScope()
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+            Text(
+                "Order",
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(start = 4.dp, bottom = 16.dp).semantics { heading() },
+            )
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                orders.forEachIndexed { i, order ->
+                    val chosen = vm.order == order.value
+                    SegmentedListItem(
+                        selected = chosen,
+                        onClick = {
+                            vm.changeOrder(order.value)
+                            scope.launch { state.hide() }.invokeOnCompletion { onDismiss() }
+                        },
+                        shapes = ListItemDefaults.segmentedShapes(index = i, count = orders.size),
+                        colors = segmentColors(),
+                        modifier = Modifier.semantics { role = Role.RadioButton },
+                        leadingContent = { RadioButton(selected = chosen, onClick = null) },
+                        supportingContent = { Text(order.detail) },
+                    ) { Text(order.label) }
+                }
+            }
+            if (vm.shownAlbums.size > 1) {
+                Text(
+                    "All albums are sorted as one list",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, top = 12.dp),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Each album with its count and a way to remove it, and the albums a Move emptied, opened from the albums tile.
+ * Rows appear as the albums are read
+ */
+@Composable
+private fun AlbumsSheet(vm: SiftViewModel, onDismiss: () -> Unit) {
+    val state = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded))
+    val scope = rememberCoroutineScope()
+    val active = vm.activeAlbums
+    // A sorted album holds nothing to count
+    val albums = vm.albumStats.filter { it.path in active }
+    val read = albums.map { it.path } == active
+    val sorted = vm.sortedAlbums
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+            Row(Modifier.padding(start = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Albums",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                FilledTonalButton(
+                    onClick = {
+                        scope.launch { state.hide() }.invokeOnCompletion {
+                            onDismiss()
+                            vm.pickAlbums()
+                        }
+                    },
+                    shapes = ButtonDefaults.shapes(),
+                ) {
+                    Icon(painterResource(R.drawable.ic_add), null, Modifier.size(ButtonDefaults.IconSize))
+                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                    Text("Add")
+                }
+            }
+            val count = albums.size + (if (sorted.isNotEmpty()) 1 else 0)
+            Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+                Column(
+                    Modifier.semantics { collectionInfo = CollectionInfo(albums.size, 1) },
+                    verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+                ) {
+                    albums.forEachIndexed { index, album -> AlbumRow(vm, album, index, count) }
+                }
+                if (!read) {
+                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                        Loading(Modifier.semantics { contentDescription = "Reading the albums" })
+                    }
+                }
+                if (sorted.isNotEmpty()) SortedRow(vm, sorted, count - 1, count)
             }
         }
     }
 }
 
 @Composable
-private fun AlbumRow(vm: SiftViewModel, album: AlbumStat, index: Int, colors: ListItemColors) {
-    ListItem(
+private fun AlbumRow(vm: SiftViewModel, album: AlbumStat, index: Int, count: Int) {
+    SegmentedListItem(
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        colors = segmentColors(),
         modifier = Modifier.semantics(mergeDescendants = true) {
             collectionItemInfo = CollectionItemInfo(index, 1, 0, 1)
         },
-        colors = colors,
         leadingContent = {
             Cover(album.cover, R.drawable.ic_photo_library, Modifier.size(56.dp), MaterialTheme.shapes.small)
         },
@@ -551,56 +719,17 @@ private fun AlbumRow(vm: SiftViewModel, album: AlbumStat, index: Int, colors: Li
 
 /** Albums a Move emptied, in one row however many there are. They come back by themselves when they fill up again */
 @Composable
-private fun SortedRow(vm: SiftViewModel, sorted: List<String>, colors: ListItemColors) {
-    ListItem(
-        colors = colors,
+private fun SortedRow(vm: SiftViewModel, sorted: List<String>, index: Int, count: Int) {
+    SegmentedListItem(
+        shapes = ListItemDefaults.segmentedShapes(index = index, count = count),
+        colors = segmentColors(),
         leadingContent = {
             Cover(null, R.drawable.ic_check, Modifier.size(56.dp), MaterialTheme.shapes.small)
         },
         supportingContent = { Text(sorted.joinToString(", ") { File(it).name }, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-        trailingContent = {
-            // The default primary text is too faint on the card's primaryContainer
-            TextButton(
-                onClick = { vm.clearSorted() },
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
-            ) { Text("Clear") }
-        },
+        trailingContent = { TextButton(onClick = { vm.clearSorted() }) { Text("Clear") } },
     ) { Text(if (sorted.size == 1) "1 album sorted" else "${sorted.size} albums sorted") }
 }
-
-/** Connected toggle buttons, the Expressive replacement for a segmented control. */
-@Composable
-private fun OrderButtons(vm: SiftViewModel) {
-    val options = listOf(
-        Store.ORDER_NEWEST to "Newest",
-        Store.ORDER_OLDEST to "Oldest",
-        Store.ORDER_NAME to "By name",
-    )
-    Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp).selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
-        options.forEachIndexed { i, (value, label) ->
-            ToggleButton(
-                checked = vm.order == value,
-                onCheckedChange = { vm.changeOrder(value) },
-                modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
-                shapes = when (i) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
-            ) { FitLabel(label, MaterialTheme.typography.labelMedium) }
-        }
-    }
-}
-
-/**
- * A blank cover sits on the album card as a quiet shape of its own.
- * The default container tones all but vanish on the card's container tone. The page's own colour doesn't
- */
-@Composable
-private fun cardInsetColor(): Color = MaterialTheme.colorScheme.surface
 
 /** Start and Review sit at the bottom, in thumb reach. */
 @Composable
