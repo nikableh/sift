@@ -62,7 +62,6 @@ import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialShapes
@@ -74,7 +73,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TwoRowsTopAppBar
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -90,7 +88,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -119,7 +116,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -652,89 +648,52 @@ private fun TopBar(vm: SiftViewModel, folder: String) {
             .clickable(enabled = idle, onClickLabel = "Open menu", role = Role.Button) { menu = true }
             .semantics { stateDescription = if (menu) "Expanded" else "Collapsed" }
 
-        @Composable
-        fun details(base: TextStyle, color: Color) {
-            if (photo == null) return
-            val style = base.copy(fontFeatureSettings = "tnum")
-            Row {
-                // The position never gets cut. When even a line of its own is too narrow it breaks
-                // after the slash, which a no-break space keeps with the first number
-                Text("${(vm.index + 1).grouped()} / ${vm.photos.size.grouped()}", style = style, color = color)
-                // A video's length, once its still frame is in
-                vm.duration?.let { Text("  ·  ${clock(it)}", style = style, color = color, maxLines = 1) }
-                // The date gives way first. The menu has it in full, with the name and the size
-                Text(
-                    "  ·  ${dayFormat.format(Date(photo.mtime))}",
-                    Modifier.weight(1f, fill = false),
-                    style = style,
-                    color = color,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-
-        // Decided from every album title in the set rather than per photo, so the photo below keeps its
-        // height from one swipe to the next. Review is taken at its widest so the count can't flip it
-        val titleStyle = MaterialTheme.typography.titleSmall
-        val titles = remember(vm.photos, folder) { vm.photos.mapTo(HashSet()) { vm.titleOf(it) } + folder }
-        // The bar keeps 4dp at each end and at each side of the title
-        val titleRoom = barWidth - 48.dp - 16.dp - 24.dp - 20.dp - maxButton
-        val flexible = remember(titles, titleStyle, titleRoom, density) {
-            val roomPx = with(density) { titleRoom.roundToPx() }
-            titles.any { measurer.measure(it, titleStyle).size.width > roomPx }
-        }
-
-        if (flexible) {
-            TwoRowsTopAppBar(
-                title = { expanded ->
-                    // The collapsed row's copy stays hidden without a scroll behaviour, so it keeps one
-                    // line and no tap target and can't make that row taller than it looks
-                    if (expanded) {
-                        Row(menuTarget, verticalAlignment = Alignment.CenterVertically) {
-                            Text(title, Modifier.weight(1f, fill = false), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Icon(painterResource(R.drawable.ic_arrow_drop_down), null)
-                        }
-                    } else {
-                        Text(title, maxLines = 1)
+        TopAppBar(
+            title = {
+                // The menu hangs off the details, so the panel under the photo holds nothing but folder buttons
+                Column(
+                    Modifier.fillMaxWidth().then(menuTarget).padding(horizontal = 12.dp, vertical = 4.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // The album leads. With several of them it is what changes from one photo to the next
+                        Text(
+                            title,
+                            Modifier.weight(1f, fill = false),
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            // Album at the start and the photo's own folder at the end both say where it is
+                            overflow = TextOverflow.MiddleEllipsis,
+                        )
+                        Icon(painterResource(R.drawable.ic_arrow_drop_down), null, Modifier.size(20.dp))
                     }
-                },
-                subtitle = if (photo == null) null else { expanded ->
-                    if (expanded) details(LocalTextStyle.current, LocalContentColor.current)
-                },
-                navigationIcon = back,
-                actions = { review() },
-                // The viewer already keeps clear of the status bar and the start side
-                windowInsets = WindowInsets(0),
-            )
-        } else {
-            TopAppBar(
-                title = {
-                    // The menu hangs off the details, so the panel under the photo holds nothing but folder buttons
-                    Column(
-                        Modifier.fillMaxWidth().then(menuTarget).padding(horizontal = 12.dp, vertical = 4.dp),
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            // The album leads. With several of them it is what changes from one photo to the next
+                    if (photo != null) {
+                        val details = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum")
+                        val color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Row {
+                            // The position never gets cut. When even a line of its own is too narrow it breaks
+                            // after the slash, which a no-break space keeps with the first number
+                            Text("${(vm.index + 1).grouped()} / ${vm.photos.size.grouped()}", style = details, color = color)
+                            // A video's length, once its still frame is in
+                            vm.duration?.let { Text("  ·  ${clock(it)}", style = details, color = color, maxLines = 1) }
+                            // The date gives way first. The menu has it in full, with the name and the size
                             Text(
-                                title,
+                                "  ·  ${dayFormat.format(Date(photo.mtime))}",
                                 Modifier.weight(1f, fill = false),
-                                style = titleStyle,
+                                style = details,
+                                color = color,
                                 maxLines = 1,
-                                // Album at the start and the photo's own folder at the end both say where it is
-                                overflow = TextOverflow.MiddleEllipsis,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            Icon(painterResource(R.drawable.ic_arrow_drop_down), null, Modifier.size(20.dp))
                         }
-                        details(MaterialTheme.typography.labelMedium, MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                },
-                navigationIcon = back,
-                actions = { review() },
-                windowInsets = WindowInsets(0),
-            )
-        }
+                }
+            },
+            navigationIcon = back,
+            actions = { review() },
+            // The viewer already keeps clear of the status bar and the start side
+            windowInsets = WindowInsets(0),
+        )
         // Hangs off the bar as a whole
         SortMenu(
             vm,
