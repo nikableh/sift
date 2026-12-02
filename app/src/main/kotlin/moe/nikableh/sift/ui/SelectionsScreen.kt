@@ -188,6 +188,7 @@ fun SelectionsScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
                             fadeOutSpec = motion.fastEffectsSpec(),
                         )
                     }
+                    val primary = MaterialTheme.colorScheme.primary
                     LazyColumn(
                         state = list,
                         contentPadding = PaddingValues(
@@ -204,7 +205,7 @@ fun SelectionsScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
                         for (group in groups) {
                             val dest = group.dest
                             val rows = group.rows
-                            val color = destColor(vm, dest)
+                            val color = destColor(vm, dest, primary)
                             val folded = dest in collapsed
                             stickyHeader(key = "group:$dest", contentType = "group") {
                                 GroupHeader(dest, rows.size, color, folded, itemMotion()) {
@@ -248,9 +249,9 @@ private fun itemIndexOf(groups: List<SelectionGroup>, collapsed: Set<String>, ro
 }
 
 /** Folders that are no longer buttons get no colour. */
-private fun destColor(vm: SiftViewModel, dest: String): Color? {
+private fun destColor(vm: SiftViewModel, dest: String, primary: Color): Color? {
     val i = vm.colorOf(dest)
-    return if (i >= 0) folderColor(i).dot() else null
+    return if (i >= 0) folderColor(i, primary).dot() else null
 }
 
 private val KeySetSaver = Saver<Set<String>, ArrayList<String>>(save = { ArrayList(it) }, restore = { it.toSet() })

@@ -16,7 +16,14 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.platform.LocalContext
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.sign
+import kotlin.math.sin
 
 /** Follows the system light or dark setting, there is no in-app switch. */
 @Composable
@@ -33,7 +40,7 @@ fun SiftTheme(content: @Composable () -> Unit) {
 }
 
 /**
- * One fixed colour per folder button, deliberately outside the dynamic palette.
+ * One fixed colour per folder button, deliberately outside the dynamic palette apart from a small hue turn.
  * The thumb learns "blue is Keep" faster than it reads a label.
  */
 private val folderPalette = listOf(
@@ -50,7 +57,30 @@ fun segmentColors(): ListItemColors {
     return ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
 }
 
-fun folderColor(index: Int): Color = folderPalette[index.mod(folderPalette.size)]
+/** A folder's colour, turned slightly toward the wallpaper's primary. */
+@Composable
+@ReadOnlyComposable
+fun folderColor(index: Int): Color = folderColor(index, MaterialTheme.colorScheme.primary)
+
+fun folderColor(index: Int, primary: Color): Color = folderPalette[index.mod(folderPalette.size)].harmonized(primary)
+
+/**
+ * Blend.harmonize from Material Color Utilities, with the hue measured in CIELAB like [atTone] and a 5° cap instead of 15°.
+ * At 15° a warm wallpaper pulls Memes, Pets and To delete close enough to read as one colour
+ */
+private fun Color.harmonized(primary: Color): Color {
+    val lab = convert(ColorSpaces.CieLab)
+    val target = primary.convert(ColorSpaces.CieLab)
+    val chroma = hypot(lab.green, lab.blue)
+    val hue = atan2(lab.blue, lab.green)
+    var gap = atan2(target.blue, target.green) - hue
+    if (gap > PI) gap -= 2 * PI.toFloat()
+    if (gap <= -PI) gap += 2 * PI.toFloat()
+    val turned = hue + sign(gap) * min(abs(gap) / 2, HarmonizeCap)
+    return Color(lab.red, chroma * cos(turned), chroma * sin(turned), alpha, ColorSpaces.CieLab).convert(ColorSpaces.Srgb)
+}
+
+private const val HarmonizeCap = 5f * PI.toFloat() / 180f
 
 val folderColorCount: Int get() = folderPalette.size
 
