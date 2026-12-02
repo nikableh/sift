@@ -1,3 +1,6 @@
+import java.util.Properties
+import java.util.zip.ZipFile
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -60,6 +63,50 @@ baselineProfile {
     mergeIntoMain = true
     saveInSrc = true
     automaticGenerationDuringBuild = false
+}
+
+// On API 37, adb install compiled nothing from assets/dexopt/baseline.prof but did compile from
+// assets/art-profile/baseline.prof in ART's own format. AGP already writes that format into the dex
+// metadata it makes for its own installs
+abstract class EmbedArtProfile : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val dexMetadata: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun embed() {
+        val dir = dexMetadata.get().asFile
+        val map = Properties()
+        dir.resolve("dex-metadata-map.properties").reader().use(map::load)
+        // Keys are API levels, the highest one holds the newest profile format
+        val newest = map.stringPropertyNames().maxByOrNull { it.toInt() }
+            ?: throw GradleException("No dex metadata in $dir")
+        val dm = dir.resolve(map.getProperty(newest))
+        val out = output.get().asFile.resolve("art-profile")
+        out.deleteRecursively()
+        out.mkdirs()
+        ZipFile(dm).use { zip ->
+            val entry = zip.getEntry("primary.prof") ?: throw GradleException("No primary.prof in $dm")
+            zip.getInputStream(entry).use { input ->
+                out.resolve("baseline.prof").outputStream().use { input.copyTo(it) }
+            }
+        }
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        val embed = tasks.register<EmbedArtProfile>("embed${name}ArtProfile") {
+            // AGP has no public artifact for this folder, so a renamed task or path fails the build
+            dexMetadata.set(layout.buildDirectory.dir("intermediates/dex_metadata_directory/${variant.name}/compile${name}ArtProfile"))
+            dependsOn("compile${name}ArtProfile")
+        }
+        variant.sources.assets!!.addGeneratedSourceDirectory(embed, EmbedArtProfile::output)
+    }
 }
 
 kotlin {
