@@ -72,7 +72,7 @@ px, py = cx - pw / 2, cy - ph / 2
 ix, iy, iw, ih = px + FRAME, py + FRAME, pw - 2 * FRAME, ph - 2 * FRAME
 PRINT = rounded_rect(px, py, pw, ph, 4.2)
 WINDOW = rounded_rect(ix, iy, iw, ih, 2.2)
-SUN = circle(ix + iw * .72, iy + ih * .28, min(iw, ih) * .12)
+SUN = circle(ix + iw * .72, iy + ih * .28, min(iw, ih) * .15)
 HILL_BACK = path_of([(ix, iy + ih), (ix + iw * .36, iy + ih * .44), (ix + iw * .58, iy + ih * .74),
                      (ix + iw * .74, iy + ih * .56), (ix + iw, iy + ih)])
 HILL_FRONT = path_of([(ix, iy + ih), (ix + iw * .22, iy + ih * .68), (ix + iw * .5, iy + ih)])

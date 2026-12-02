@@ -55,7 +55,7 @@
                                 android:name="sun"
                                 android:fillColor="#FF5722"
                                 android:fillAlpha="0"
-                                android:pathData="M59.58,31.44 A3.1,3.1 0 1 0 65.77,31.44 A3.1,3.1 0 1 0 59.58,31.44 Z" />
+                                android:pathData="M58.81,31.44 A3.87,3.87 0 1 0 66.55,31.44 A3.87,3.87 0 1 0 58.81,31.44 Z" />
                             <path
                                 android:name="hill_back"
                                 android:fillColor="#81C784"
