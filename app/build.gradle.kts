@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("androidx.baselineprofile")
 }
 
 android {
@@ -53,6 +54,14 @@ android {
     }
 }
 
+baselineProfile {
+    // One profile for every variant, kept in src/main/generated/baselineProfiles. A release build
+    // reads the committed file and never needs a device
+    mergeIntoMain = true
+    saveInSrc = true
+    automaticGenerationDuringBuild = false
+}
+
 kotlin {
     compilerOptions {
         optIn.addAll(
@@ -74,4 +83,6 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-compose:3.6.3")
     implementation("io.coil-kt.coil3:coil-video:3.6.3")
     implementation("androidx.media3:media3-exoplayer:1.11.1")
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    baselineProfile(project(":baselineprofile"))
 }
