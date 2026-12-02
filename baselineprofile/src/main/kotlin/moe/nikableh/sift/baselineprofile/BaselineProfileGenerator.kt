@@ -26,10 +26,11 @@ import org.junit.runner.RunWith
  * `./gradlew :app:generateBaselineProfile` with one emulator or phone on API 33+ attached, or
  * `ANDROID_SERIAL` set to pick one. It writes app/src/main/generated/baselineProfiles.
  *
- * If the tests pass but nothing lands there, the plugin failed to pull the results (on Windows it
- * fails past 260 characters of path). The device keeps them in
- * /sdcard/Android/media/moe.nikableh.sift.baselineprofile after an `am instrument` run: the startup
- * file is startup-prof.txt, and baseline-prof.txt is both files sorted and deduplicated.
+ * The tests can pass with nothing written there: on Windows the plugin's adb pull failed once on a
+ * path over 260 characters and once with no error. Then install both nonMinifiedRelease APKs, run
+ * the class with `am instrument -e targetAppId moe.nikableh.sift` and pull the two files from
+ * /sdcard/Android/media/moe.nikableh.sift.baselineprofile. The startup one is startup-prof.txt, and
+ * baseline-prof.txt is both sorted and deduplicated.
  *
  * It seeds its own photos under Pictures/SiftProfile and sets Sift up through the first-run screens,
  * so it needs no prepared device. Selectors cover both the tiles Home and the older Details Home.
