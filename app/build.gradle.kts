@@ -17,8 +17,8 @@ android {
         applicationId = "moe.nikableh.sift"
         minSdk = 30
         targetSdk = 37
-        versionCode = 12
-        versionName = "0.11.1"
+        versionCode = 13
+        versionName = "1.0.0"
     }
     signingConfigs {
         // The release workflow sets these from repository secrets, see docs/RELEASING.md
