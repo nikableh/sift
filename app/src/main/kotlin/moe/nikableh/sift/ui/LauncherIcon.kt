@@ -29,7 +29,13 @@ import kotlin.math.sqrt
 import kotlinx.coroutines.launch
 import moe.nikableh.sift.R
 
-// Heights are in the icon's 108 unit canvas before its 0.78 shrink, so at the 28dp header size one unit is about 0.37dp.
+/** The drawing fills only the middle 58 of the foreground's 108 units after its 0.78 shrink. */
+const val DRAWING_UNITS = 58f
+
+/** A launcher shows the middle two thirds of an adaptive icon's layers. */
+const val ADAPTIVE_UNITS = 72f
+
+// Heights are in the icon's 108 unit canvas before its 0.78 shrink.
 // Higher throws or stronger turns cut the print off at the top of the canvas: at 26 and 25 it clears the edge by 1.7 units.
 // The time in the air follows from the heights, with Earth's gravity scaled as if the 62 unit wide folders were a real desk
 // folder this wide. A bigger folder falls slower on screen
@@ -46,11 +52,12 @@ private const val PHOTO_DRIFT = 4f
 private val photoFlight = flight(PHOTO_UP)
 
 /**
- * The launcher icon. A tap makes the folders hop and throws the print out of them, a hidden extra.
+ * The launcher foreground, laid out at [size] with the middle [shownUnits] of its 108 units inside that box.
+ * A tap makes the folders hop and throws the print out of them, a hidden extra.
  * Tapping again while it plays does nothing, because a restart would snap the print back mid-air
  */
 @Composable
-fun HeaderIcon(height: Dp) {
+fun LauncherIcon(size: Dp, shownUnits: Float) {
     val image = ImageVector.vectorResource(R.drawable.ic_launcher_foreground)
     val elapsed = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -66,12 +73,12 @@ fun HeaderIcon(height: Dp) {
         tintBlendMode = image.tintBlendMode,
         autoMirror = image.autoMirror,
     ) { _, _ -> RenderVectorGroup(image.root, hopPose(elapsed.value)) }
-    // The drawing fills only the middle 58 of the adaptive foreground's 108 units. Lay the whole canvas out larger and let it
-    // overflow, because a scale modifier would stretch the bitmap the vector painter drew at the small size
+    // Lay the whole canvas out larger and let it overflow, because a scale modifier would stretch the bitmap the vector
+    // painter drew at the small size. The print flies out of the box, so nothing around the icon may clip it
     Image(
         painter,
         null,
-        Modifier.size(height)
+        Modifier.size(size)
             .pointerInput(Unit) {
                 detectTapGestures {
                     if (elapsed.isRunning) return@detectTapGestures
@@ -84,7 +91,7 @@ fun HeaderIcon(height: Dp) {
                     }
                 }
             }
-            .requiredSize(height * 108f / 58f),
+            .requiredSize(size * 108f / shownUnits),
     )
 }
 

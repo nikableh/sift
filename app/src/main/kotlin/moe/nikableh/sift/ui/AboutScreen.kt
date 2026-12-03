@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.annotation.RawRes
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -48,7 +46,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -92,7 +89,8 @@ fun AboutScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Page(padding, Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(8.dp))
+            // The hop's print peaks about 22dp above the tile, and the scrolling column clips anything above its top
+            Spacer(Modifier.height(24.dp))
             AppIcon()
             Spacer(Modifier.height(16.dp))
             Text("Sift", style = MaterialTheme.typography.headlineMediumEmphasized)
@@ -164,14 +162,15 @@ fun AboutScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
  */
 @Composable
 private fun AppIcon() {
-    Box(
-        // The white tile is about 1.06:1 against a light surface, so its edge needs the covers' outline
-        Modifier.size(96.dp).clip(MaterialTheme.shapes.extraLarge).background(Color.White)
-            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.extraLarge),
-        contentAlignment = Alignment.Center,
-    ) {
-        // An adaptive icon shows the middle two thirds of its 108dp layers
-        Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.requiredSize(144.dp))
+    // Not clipped, so the hop's print can fly out over the tile's top edge
+    Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
+        // The white tile is about 1.06:1 against a light surface, so its edge needs the covers' outline.
+        // A border modifier draws over the box's content, so the tile is its own layer under the hopping icon
+        Box(
+            Modifier.matchParentSize().background(Color.White, MaterialTheme.shapes.extraLarge)
+                .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.extraLarge),
+        )
+        LauncherIcon(96.dp, ADAPTIVE_UNITS)
     }
 }
 

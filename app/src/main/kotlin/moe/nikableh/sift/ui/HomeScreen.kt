@@ -168,7 +168,7 @@ private fun Home(vm: SiftViewModel, snackbar: SnackbarHostState) {
         val direction = LocalLayoutDirection.current
         val title = @Composable {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                HeaderIcon(28.dp)
+                LauncherIcon(28.dp, DRAWING_UNITS)
                 Text("Sift", Modifier.semantics { heading() })
             }
         }
