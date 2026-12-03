@@ -2,6 +2,8 @@ package moe.nikableh.sift.ui
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.FloatingActionButtonElevation
 import androidx.compose.material3.ListItemColors
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialExpressiveTheme
@@ -16,6 +18,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -56,6 +59,16 @@ private val folderPalette = listOf(
 fun segmentColors(): ListItemColors {
     return ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
 }
+
+/** The spec's 6dp FAB shadow reads heavy, so FABs rest at 3dp and only hover rises to 6dp. */
+@Composable
+fun fabElevation(): FloatingActionButtonElevation =
+    FloatingActionButtonDefaults.elevation(
+        defaultElevation = 3.dp,
+        pressedElevation = 3.dp,
+        focusedElevation = 3.dp,
+        hoveredElevation = 6.dp,
+    )
 
 /** A folder's colour, turned slightly toward the wallpaper's primary. */
 @Composable

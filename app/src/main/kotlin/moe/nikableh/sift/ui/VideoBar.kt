@@ -74,7 +74,7 @@ fun VideoBar(player: VideoPlayer, muted: Boolean, onMuted: (Boolean) -> Unit, mo
         expanded = true,
         modifier = modifier,
         // The bar sits on the video, which can be any colour, so the shadow gives it its edge
-        expandedShadowElevation = 6.dp,
+        expandedShadowElevation = 3.dp,
     ) {
         // A video starts by itself, so until the player has it the button already shows what is about to happen
         val playing = player.playing || player.path == null

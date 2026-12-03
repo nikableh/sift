@@ -42,7 +42,7 @@ fun FolderToolbar(dest: String, colorIndex: Int, enabled: Boolean, onChange: () 
         expanded = true,
         modifier = modifier,
         // The bar sits on the picture, which can be any colour, so the shadow gives it its edge
-        expandedShadowElevation = 6.dp,
+        expandedShadowElevation = 3.dp,
     ) {
         Button(
             onClick = onChange,

@@ -543,6 +543,7 @@ private fun MoveFab(vm: SiftViewModel, visible: Boolean) {
             },
             expanded = true,
             containerColor = MaterialTheme.colorScheme.primary,
+            elevation = fabElevation(),
         )
     }
 }

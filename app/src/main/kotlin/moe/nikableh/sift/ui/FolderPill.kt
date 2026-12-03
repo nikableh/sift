@@ -51,7 +51,7 @@ fun FolderPill(label: String, colorIndex: Int, modifier: Modifier = Modifier, on
             color = color,
             contentColor = contentColor,
             // The pill sits on a picture, which can be any colour, so the shadow gives it its edge
-            shadowElevation = 6.dp,
+            shadowElevation = 3.dp,
             content = content,
         )
     } else {
@@ -61,7 +61,7 @@ fun FolderPill(label: String, colorIndex: Int, modifier: Modifier = Modifier, on
             shape = shape,
             color = color,
             contentColor = contentColor,
-            shadowElevation = 6.dp,
+            shadowElevation = 3.dp,
             content = content,
         )
     }

@@ -123,6 +123,7 @@ fun SetupScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
                 text = { Text("Add destination") },
                 icon = { Icon(painterResource(R.drawable.ic_add), null) },
                 onClick = { vm.open(Screen.Picker(forSource = false)) },
+                elevation = fabElevation(),
             )
         },
         snackbarHost = { SnackbarHost(snackbar) },
