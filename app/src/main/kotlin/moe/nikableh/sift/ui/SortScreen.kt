@@ -27,10 +27,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +47,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
@@ -116,14 +118,12 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.roundToIntRect
@@ -663,39 +663,55 @@ private fun TopBar(vm: SiftViewModel, folder: String) {
     val idle = !vm.busy && !vm.scanning
     var menu by remember { mutableStateOf(false) }
 
-    val measurer = rememberTextMeasurer()
-    val density = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val barWidth = maxWidth
-
-        // The count drops out where it would take more than a fair share of the bar, which at large
-        // font sizes would squeeze the photo details down to a few letters
-        val style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
-        val withCount = "Review ${vm.queued.grouped()}"
-        val maxButton = barWidth * 0.45f
-        val height = ButtonDefaults.MinHeight
-        val padding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = true)
-        val iconSize = ButtonDefaults.iconSizeFor(height)
-        val iconSpacing = ButtonDefaults.iconSpacingFor(height)
-        val room = maxButton - iconSize - iconSpacing -
-            padding.calculateLeftPadding(LayoutDirection.Ltr) - padding.calculateRightPadding(LayoutDirection.Ltr)
-        val fits = vm.queued > 0 && with(density) { measurer.measure(withCount, style).size.width.toDp() } <= room
+    Box(Modifier.fillMaxWidth()) {
         val review = @Composable {
-            val label: @Composable RowScope.() -> Unit = {
-                Icon(painterResource(R.drawable.ic_checklist), null, Modifier.size(iconSize))
-                Spacer(Modifier.width(iconSpacing))
-                FitLabel(if (fits) withCount else "Review", MaterialTheme.typography.labelMedium, style)
-            }
             // The end card has its own Review, and two buttons for one action is one too many
             if (vm.gate != Gate.End) {
-                Button(
-                    onClick = { vm.reviewSelections() },
-                    shapes = ButtonDefaults.shapes(),
-                    enabled = vm.queued > 0 && idle,
-                    contentPadding = padding,
-                    modifier = Modifier.widthIn(max = maxButton),
-                    content = label,
-                )
+                val label = if (vm.queued > 0) "Review, ${items(vm.queued)}" else "Review"
+                val height = ButtonDefaults.MinHeight
+                val padding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = true)
+                val direction = LocalLayoutDirection.current
+                // The count lives on the badge, so the button keeps one width whatever the number. BadgedBox would
+                // hang it past the anchor's end, which here is near the screen edge, so it sits on the corner.
+                // The 4dp brings the edge level with the back button's pressed shape on the other side
+                Box(Modifier.padding(end = 4.dp)) {
+                    Button(
+                        onClick = { vm.reviewSelections() },
+                        shapes = ButtonDefaults.shapes(),
+                        enabled = vm.queued > 0 && idle,
+                        // The extra end room keeps a three digit badge off the label
+                        contentPadding = PaddingValues(
+                            start = padding.calculateStartPadding(direction),
+                            top = padding.calculateTopPadding(),
+                            end = padding.calculateEndPadding(direction) + 8.dp,
+                            bottom = padding.calculateBottomPadding(),
+                        ),
+                        modifier = Modifier.semantics { contentDescription = label },
+                    ) {
+                        Icon(painterResource(R.drawable.ic_checklist), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
+                        Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(height)))
+                        Text("Review", Modifier.clearAndSetSemantics {})
+                    }
+                    if (vm.queued > 0) {
+                        // Half on the button and half on the bar, no colour role stands out from both, since
+                        // primary and surface sit at opposite tones. A ring in the bar's colour cuts it off
+                        // from the button, so it only has to stand out from the bar
+                        Box(
+                            Modifier
+                                .align(Alignment.TopEnd)
+                                .background(MaterialTheme.colorScheme.surface, CircleShape)
+                                .padding(2.dp),
+                        ) {
+                            Badge(
+                                Modifier.clearAndSetSemantics {},
+                                containerColor = MaterialTheme.colorScheme.tertiary,
+                                contentColor = MaterialTheme.colorScheme.onTertiary,
+                            ) {
+                                Text(if (vm.queued > 999) "999+" else vm.queued.grouped())
+                            }
+                        }
+                    }
+                }
             }
         }
         // Not tied to idle, because the system Back it mirrors works during a move too
