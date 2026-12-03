@@ -73,6 +73,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -477,17 +478,18 @@ private fun Thumbnail(row: Selection, stage: ReviewStage, previewing: Boolean, p
                 if (stage.row === row) stage.place()
             },
     ) {
-        AnimatedVisibility(!previewing && !picked, enter = fadeIn(), exit = fadeOut()) {
-            AsyncImage(
-                model = row.file,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(MaterialTheme.shapes.small)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-            )
-        }
+        val unpicked by animateFloatAsState(if (picked) 0f else 1f, MaterialTheme.motionScheme.defaultEffectsSpec())
+        AsyncImage(
+            model = row.file,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                // Stays composed, so the picture landing from the viewer meets it loaded and opaque
+                .graphicsLayer { alpha = if (previewing) 0f else unpicked }
+                .clip(MaterialTheme.shapes.small)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+        )
         AnimatedVisibility(picked, Modifier.align(Alignment.Center), enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
             Box(
                 Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),

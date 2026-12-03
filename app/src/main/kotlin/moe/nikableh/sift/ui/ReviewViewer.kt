@@ -42,11 +42,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -183,6 +185,7 @@ fun ReviewViewer(
     VideoPlayback(player, path.takeIf { video && stage.open }, vm.videoMuted, VIDEO_START_MS)
     BackHandler { stage.close() }
     if (stage.raised && !isSystemInDarkTheme()) PaleBarIcons()
+    val corner = MaterialTheme.shapes.small.topStart.toPx(Size.Zero, LocalDensity.current)
 
     Box(Modifier.fillMaxSize()) {
         AndroidView(
@@ -208,6 +211,7 @@ fun ReviewViewer(
                 }
             },
             update = {
+                it.pager.slotCorner = corner
                 val shown = rows.getOrNull(pages.shown)
                 val bitmap = pages.bitmap
                 it.pager.show(

@@ -13,6 +13,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.drawable.AnimatedImageDrawable
 import android.graphics.drawable.Drawable
@@ -74,6 +75,9 @@ class ZoomImageView(ctx: Context) : View(ctx) {
      */
     var gallery = false
 
+    /** The thumbnail's corner radius in a [gallery], which the image rounds to as it lands. */
+    var slotCorner = 0f
+
     private var bitmap: Bitmap? = null
     private var prev: Bitmap? = null
     private var next: Bitmap? = null
@@ -90,6 +94,9 @@ class ZoomImageView(ctx: Context) : View(ctx) {
             field = value
             reframe()
         }
+
+    /** In a [gallery], 1 with the image filling the frame the way the list crops the thumbnail, 0 with it fitted. */
+    private var crop = 1f
 
     /** 1 fits the image to [frame]. More than that only happens with the image spread over the screen. */
     private var zoom = 1f
@@ -149,6 +156,8 @@ class ZoomImageView(ctx: Context) : View(ctx) {
 
     /** Where the current page was drawn last, as [onPlace] reported it. */
     private val placed = RectF()
+    private val clip = RectF()
+    private val clipPath = Path()
     private val drawMatrix = Matrix()
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val gap = 16 * resources.displayMetrics.density
@@ -264,9 +273,10 @@ class ZoomImageView(ctx: Context) : View(ctx) {
             val reach = width / 4f
             val held = if (zoom == 1f) max(0.5f, 1f - min(abs(panY), reach) / reach) else 1f
             canvas.drawColor(Color.argb((spread * held * 255).roundToInt(), 0, 0, 0))
-        } else {
+        } else if (!gallery) {
             canvas.clipRect(slot)
         }
+        if (gallery && spread < 1f) clipToThumbnail(canvas)
         if (dragX > 0f) drawPage(canvas, prev, dragX - page)
         if (dragX < 0f) drawPage(canvas, next, dragX + page)
         drawPage(canvas, bitmap, dragX, zoom, panX, panY, animation)
@@ -284,15 +294,37 @@ class ZoomImageView(ctx: Context) : View(ctx) {
             if (placed.isEmpty) return
             placed.setEmpty()
         } else {
-            val scale = fitScale(b) * zoom
-            val left = frame.centerX() - b.width * scale / 2f + panX + dragX
-            val top = frame.centerY() - b.height * scale / 2f + panY
-            val right = left + b.width * scale
-            val bottom = top + b.height * scale
-            if (placed.left == left && placed.top == top && placed.right == right && placed.bottom == bottom) return
-            placed.set(left, top, right, bottom)
+            pageRect(b, clip)
+            if (placed == clip) return
+            placed.set(clip)
         }
         onPlace?.invoke(placed)
+    }
+
+    private fun pageRect(b: Bitmap, out: RectF) {
+        val scale = fitScale(b) * zoom
+        val left = frame.centerX() - b.width * scale / 2f + panX + dragX
+        val top = frame.centerY() - b.height * scale / 2f + panY
+        out.set(left, top, left + b.width * scale, top + b.height * scale)
+    }
+
+    /**
+     * Crops the image to the frame, which follows the drag, with corners that round as it shrinks.
+     * Back in the slot it is drawn as the list draws the thumbnail, so swapping the two shows no seam
+     */
+    private fun clipToThumbnail(canvas: Canvas) {
+        val b = bitmap ?: return
+        pageRect(b, clip)
+        // The frame grows with the zoom as the image does, or a zoomed close would crop it to the screen it is leaving
+        val halfW = frame.width() * zoom / 2f
+        val halfH = frame.height() * zoom / 2f
+        val cx = frame.centerX() + panX + dragX
+        val cy = frame.centerY() + panY
+        clip.intersect(cx - halfW, cy - halfH, cx + halfW, cy + halfH)
+        val r = slotCorner * (1f - spread)
+        clipPath.rewind()
+        clipPath.addRoundRect(clip, r, r, Path.Direction.CW)
+        canvas.clipPath(clipPath)
     }
 
     private fun drawPage(
@@ -408,7 +440,13 @@ class ZoomImageView(ctx: Context) : View(ctx) {
         return null
     }
 
-    private fun fitScale(b: Bitmap) = min(frame.width() / b.width, frame.height() / b.height)
+    /** Fits the image to [frame]. In a [gallery] it fills the frame instead as far as [crop] says */
+    private fun fitScale(b: Bitmap): Float {
+        val fit = min(frame.width() / b.width, frame.height() / b.height)
+        if (!gallery || crop == 0f) return fit
+        val fill = max(frame.width() / b.width, frame.height() / b.height)
+        return fit + (fill - fit) * crop
+    }
 
     /** Works out how far the pan may go at [zoom]. The image covers the view where it can, and sits in the middle where it can't */
     private fun rest(zoom: Float) {
@@ -477,6 +515,8 @@ class ZoomImageView(ctx: Context) : View(ctx) {
         val fromZoom = zoom
         val fromX = panX
         val fromY = panY
+        val fromCrop = crop
+        val toCrop = if (toSpread == 0f) 1f else 0f
         if (toZoom > fromZoom) reportZoomIn()
         closing = toSpread == 0f
         setOpened(!closing)
@@ -487,11 +527,15 @@ class ZoomImageView(ctx: Context) : View(ctx) {
             interpolator = DecelerateInterpolator(1.5f)
             addUpdateListener {
                 val f = it.animatedValue as Float
+                // The glide is fastest at its start, so a crop dropped over the whole open would sweep a window across the
+                // photo instead of growing it. On the way back it lasts the whole glide, so the photo lands cropped
+                val c = if (toCrop < fromCrop) fromCrop + (toCrop - fromCrop) * min(1f, f * 2f) else fromCrop + (toCrop - fromCrop) * f
                 if (pinch) {
-                    spreadUnderPinch(fromSpread + (toSpread - fromSpread) * f)
+                    spreadUnderPinch(fromSpread + (toSpread - fromSpread) * f, c)
                     invalidate()
                     return@addUpdateListener
                 }
+                crop = c
                 spread = fromSpread + (toSpread - fromSpread) * f
                 zoom = fromZoom + (toZoom - fromZoom) * f
                 if (!dismissing) {
@@ -514,8 +558,9 @@ class ZoomImageView(ctx: Context) : View(ctx) {
                     settling = false
                     pinchOpening = false
                     if (pinch) {
-                        if (!cancelled) spreadUnderPinch(toSpread)
+                        if (!cancelled) spreadUnderPinch(toSpread, toCrop)
                     } else if (!cancelled) {
+                        crop = toCrop
                         spread = toSpread
                         zoom = toZoom
                         if (!dismissing) {
@@ -533,15 +578,17 @@ class ZoomImageView(ctx: Context) : View(ctx) {
     }
 
     /** [zoomTo] measures from the frame, which grows as the image opens, so without this the photo would slide out from under the fingers. */
-    private fun spreadUnderPinch(to: Float) {
+    private fun spreadUnderPinch(to: Float, toCrop: Float) {
         val b = bitmap
         val before = if (b == null) 0f else fitScale(b) * zoom
         if (b == null || before == 0f) {
+            crop = toCrop
             spread = to
             return
         }
         val x = (pinchX - frame.centerX() - panX) / before
         val y = (pinchY - frame.centerY() - panY) / before
+        crop = toCrop
         spread = to
         val after = fitScale(b) * zoom
         panX = pinchX - frame.centerX() - x * after
