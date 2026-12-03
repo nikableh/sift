@@ -577,7 +577,10 @@ private val orders = listOf(
     Order(Store.ORDER_NAME, "By name", "In file name order"),
 )
 
-/** The order as a tertiary tile. It opens a sheet, like the albums tile */
+/**
+ * The order, in the plain tile colour. On Home a coloured tile means a switch that is on, and the order has no on
+ * state. It opens a sheet, like the albums tile
+ */
 @Composable
 private fun OrderTile(vm: SiftViewModel, modifier: Modifier, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
@@ -585,14 +588,14 @@ private fun OrderTile(vm: SiftViewModel, modifier: Modifier, onClick: () -> Unit
         onClick = onClick,
         modifier = modifier.heightIn(min = TileHeight).semantics { onClick(label = "Change order", action = null) },
         shape = MaterialTheme.shapes.extraLarge,
-        color = scheme.tertiaryContainer,
-        contentColor = scheme.onTertiaryContainer,
+        color = tileColor(),
+        contentColor = scheme.onSurface,
     ) {
         TileContent(
             top = { Icon(painterResource(R.drawable.ic_sort), null) },
             title = (orders.firstOrNull { it.value == vm.order } ?: orders[0]).label,
             subtitle = "Order",
-            subtitleColor = scheme.onTertiaryContainer,
+            subtitleColor = scheme.onSurfaceVariant,
         )
     }
 }
