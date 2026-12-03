@@ -59,6 +59,7 @@ import androidx.compose.material3.DropdownMenuGroup
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -719,19 +720,20 @@ private fun SortMenu(vm: SiftViewModel, file: File?, details: String?, expanded:
         }
         add(Triple(if (vm.sources.size == 1) "Reload album" else "Reload albums", R.drawable.ic_refresh) { vm.reload() })
     }
-    val groups = if (file != null) 2 else 1
     DropdownMenuPopup(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        modifier = Modifier.widthIn(max = 280.dp),
+        // The widest menu M3 allows, always. With a short name and path it shrank to a cramped box
+        modifier = Modifier.width(280.dp),
         // Lines it up 12dp in from the bar's start, where the full width menu used to start
         popupPositionProvider = MenuDefaults.rememberDropdownMenuPopupPositionProvider(
             MenuAnchorPosition.Below,
             DpOffset(12.dp, 0.dp),
         ),
     ) {
-        if (file != null) {
-            DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, groups), modifier = Modifier.fillMaxWidth()) {
+        // One group with a divider: a gap between two groups let the photo show through
+        DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1), modifier = Modifier.fillMaxWidth()) {
+            if (file != null) {
                 Column(
                     Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -742,10 +744,8 @@ private fun SortMenu(vm: SiftViewModel, file: File?, details: String?, expanded:
                     // The whole path of its folder. Two albums can share a name and differ only here
                     file.parent?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = quiet) }
                 }
+                HorizontalDivider(Modifier.padding(MenuDefaults.HorizontalDividerPadding))
             }
-            Spacer(Modifier.height(MenuDefaults.GroupSpacing))
-        }
-        DropdownMenuGroup(shapes = MenuDefaults.groupShape(groups - 1, groups), modifier = Modifier.fillMaxWidth()) {
             items.forEachIndexed { index, (label, icon, action) ->
                 DropdownMenuItem(
                     onClick = {
