@@ -64,6 +64,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.BackHandler
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
@@ -441,7 +442,7 @@ private fun SelectionRow(
     val shapes = ListItemDefaults.segmentedShapes(index = index, count = count)
     // Not list padding, which would also push in the header, a list item with the same inset of its own
     val inset = modifier.padding(horizontal = 16.dp)
-    val leading: @Composable () -> Unit = { Thumbnail(row, stage, previewing, picked == true) }
+    val leading: @Composable () -> Unit = { Thumbnail(row, stage, previewing) }
     val supporting: (@Composable () -> Unit)? = place?.let { { Text(it, maxLines = 1, overflow = TextOverflow.StartEllipsis) } }
     val name: @Composable () -> Unit = { Text(row.file.name, maxLines = 3, overflow = TextOverflow.Ellipsis) }
     if (picked != null) {
@@ -452,7 +453,16 @@ private fun SelectionRow(
             colors = segmentColors(),
             modifier = inset,
             leadingContent = leading,
-            trailingContent = { Checkbox(checked = picked, onCheckedChange = null) },
+            trailingContent = {
+                // Sized like IconButton, so the name keeps the width it has beside the remove button. The list shrinks
+                // the minimum touch size here, which leaves that button at its 40dp container and the bare checkbox at 24dp
+                Box(
+                    Modifier.minimumInteractiveComponentSize().size(IconButtonDefaults.smallContainerSize()),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Checkbox(checked = picked, onCheckedChange = null)
+                }
+            },
             supportingContent = supporting,
             content = name,
         )
@@ -477,9 +487,9 @@ private fun SelectionRow(
     )
 }
 
-/** The row's picture, which the viewer grows out of. A picked row shows a check in its place */
+/** The row's picture, which the viewer grows out of */
 @Composable
-private fun Thumbnail(row: Selection, stage: ReviewStage, previewing: Boolean, picked: Boolean) {
+private fun Thumbnail(row: Selection, stage: ReviewStage, previewing: Boolean) {
     // List spec leading media sizes: 114x64dp for a video, 56dp for an image
     Box(
         (if (Scanner.isVideo(row.file.name)) Modifier.size(width = 114.dp, height = 64.dp) else Modifier.size(56.dp))
@@ -488,7 +498,6 @@ private fun Thumbnail(row: Selection, stage: ReviewStage, previewing: Boolean, p
                 if (stage.row === row) stage.place()
             },
     ) {
-        val unpicked by animateFloatAsState(if (picked) 0f else 1f, MaterialTheme.motionScheme.defaultEffectsSpec())
         AsyncImage(
             model = row.file,
             contentDescription = null,
@@ -496,19 +505,11 @@ private fun Thumbnail(row: Selection, stage: ReviewStage, previewing: Boolean, p
             modifier = Modifier
                 .fillMaxSize()
                 // Stays composed, so the picture landing from the viewer meets it loaded and opaque
-                .graphicsLayer { alpha = if (previewing) 0f else unpicked }
+                .graphicsLayer { alpha = if (previewing) 0f else 1f }
                 .clip(MaterialTheme.shapes.small)
                 .background(MaterialTheme.colorScheme.surfaceContainerHighest),
         )
-        AnimatedVisibility(picked, Modifier.align(Alignment.Center), enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
-            Box(
-                Modifier.size(56.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(R.drawable.ic_check), null, tint = MaterialTheme.colorScheme.onPrimary)
-            }
-        }
-            }
+    }
 }
 
 /** Height of the small extended FAB, which material3 doesn't expose. */
