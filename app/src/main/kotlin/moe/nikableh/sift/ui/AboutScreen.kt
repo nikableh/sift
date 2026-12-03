@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.annotation.RawRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -164,7 +165,9 @@ fun AboutScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
 @Composable
 private fun AppIcon() {
     Box(
-        Modifier.size(96.dp).clip(MaterialTheme.shapes.extraLarge).background(Color.White),
+        // The white tile is about 1.06:1 against a light surface, so its edge needs the covers' outline
+        Modifier.size(96.dp).clip(MaterialTheme.shapes.extraLarge).background(Color.White)
+            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.extraLarge),
         contentAlignment = Alignment.Center,
     ) {
         // An adaptive icon shows the middle two thirds of its 108dp layers
