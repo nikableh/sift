@@ -69,6 +69,9 @@ class ZoomImageView(ctx: Context) : View(ctx) {
     /** True once the image is opening or open, false as soon as it starts back to its slot. */
     var onOpen: ((Boolean) -> Unit)? = null
 
+    /** The black drawn over the rest of the screen, from 0 to 1, whenever it changes. */
+    var onScrim: ((Float) -> Unit)? = null
+
     /**
      * For a viewer that opens over a list, where the slot is only the thumbnail it grows out of.
      * A sideways swipe pages while the image is open, and a page with nothing to show stays open
@@ -156,6 +159,7 @@ class ZoomImageView(ctx: Context) : View(ctx) {
 
     /** Where the current page was drawn last, as [onPlace] reported it. */
     private val placed = RectF()
+    private var scrim = 0f
     private val clip = RectF()
     private val clipPath = Path()
     private val drawMatrix = Matrix()
@@ -167,6 +171,9 @@ class ZoomImageView(ctx: Context) : View(ctx) {
 
     /** True while the image is out of its slot, see [onRaise]. */
     val isRaised get() = raised
+
+    /** Where the current page was drawn last, empty with nothing drawn. */
+    val drawnPage: RectF get() = placed
 
     private val page get() = frame.width() + gap
 
@@ -268,13 +275,19 @@ class ZoomImageView(ctx: Context) : View(ctx) {
         if (slot.isEmpty) return
         fling()
         val count = canvas.save()
+        var black = 0f
         if (raised) {
             // As in Telegram, what is underneath shows through while the image is dragged away, up to half
             val reach = width / 4f
             val held = if (zoom == 1f) max(0.5f, 1f - min(abs(panY), reach) / reach) else 1f
-            canvas.drawColor(Color.argb((spread * held * 255).roundToInt(), 0, 0, 0))
+            black = spread * held
+            canvas.drawColor(Color.argb((black * 255).roundToInt(), 0, 0, 0))
         } else if (!gallery) {
             canvas.clipRect(slot)
+        }
+        if (black != scrim) {
+            scrim = black
+            onScrim?.invoke(black)
         }
         if (gallery && spread < 1f) clipToThumbnail(canvas)
         if (dragX > 0f) drawPage(canvas, prev, dragX - page)

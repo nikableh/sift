@@ -79,6 +79,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,6 +89,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -190,15 +196,16 @@ fun SortScreen(vm: SiftViewModel, snackbar: SnackbarHostState, settled: Boolean)
                         // The fixed pane is 360dp at expanded window widths
                         val panelWidth = if (maxWidth >= 840.dp) 360.dp else 280.dp
                         Row(Modifier.fillMaxSize()) {
-                            Viewer(vm, player, stage, snackbar, landscape = true, Modifier.weight(1f).fillMaxHeight())
+                            Viewer(vm, player, stage, Modifier.weight(1f).fillMaxHeight())
                             Panel(vm, landscape = true, Modifier.width(panelWidth).fillMaxHeight())
                         }
                     } else {
                         Column(Modifier.fillMaxSize()) {
-                            Viewer(vm, player, stage, snackbar, landscape = false, Modifier.weight(1f).fillMaxWidth())
+                            Viewer(vm, player, stage, Modifier.weight(1f).fillMaxWidth())
                             Panel(vm, landscape = false, Modifier.fillMaxWidth())
                         }
                     }
+                    PillsOverlay(vm, player, stage, snackbar, landscape = wide)
                     // Over the open video, which draws over everything above
                     VideoBarOverlay(vm, player, stage, Modifier.zIndex(2f))
                 }
@@ -326,6 +333,47 @@ private class Stage {
 
     var barHeight by mutableIntStateOf(0)
 
+    /** The slot in the screen's coordinates, where [PillsOverlay] lays out. Null until both are laid out */
+    var slotRect by mutableStateOf<IntRect?>(null)
+
+    /** The black the photo draws over the rest of the screen while it is out of its slot. */
+    var scrim by mutableFloatStateOf(0f)
+
+    /** Each pill under the photo, the flash pill too. Gone ones stay until [startClose] finds them detached */
+    val pills = mutableSetOf<LayoutCoordinates>()
+
+    /** [scrim] as the close began, and whether the photo then lay over most of the pills. */
+    private var closeScrim = 1f
+    private var closeCovered = false
+
+    fun startClose() {
+        closeScrim = scrim
+        pills.removeAll { !it.isAttached }
+        val screen = screen?.takeIf { it.isAttached }
+        val page = view?.pager?.drawnPage
+        if (screen == null || page == null || pills.isEmpty()) {
+            closeCovered = false
+            return
+        }
+        val photo = Rect(page.left, page.top, page.right, page.bottom)
+        var area = 0f
+        var hidden = 0f
+        for (pill in pills) {
+            val box = screen.localBoundingBoxOf(pill, clipBounds = false)
+            val hit = box.intersect(photo)
+            area += box.width * box.height
+            if (hit.width > 0f && hit.height > 0f) hidden += hit.width * hit.height
+        }
+        // A photo dragged up only to the pills' top edge leaves them in sight, and hiding them for the fade would blink
+        closeCovered = hidden > area / 2f
+    }
+
+    /** Over the photo, where they couldn't be seen until now, the lifted pills fade in from nothing. */
+    fun pillsAlpha() = if (closeCovered) (1f - scrim / closeScrim.coerceAtLeast(0.01f)).coerceIn(0f, 1f) else 1f
+
+    /** Out in the black the lifted pills get the same black over them, so they look as they did under it. */
+    fun pillsDim() = if (closeCovered) 0f else scrim
+
     /** Straight to the view and not through state, which would show the photo in the wrong place for a frame. */
     fun place() {
         val screen = screen?.takeIf { it.isAttached } ?: return
@@ -333,6 +381,7 @@ private class Stage {
         val slot = slot?.takeIf { it.isAttached } ?: return
         val box = screen.localBoundingBoxOf(slot, clipBounds = false)
         view?.setSlot(box.left.roundToInt(), box.top.roundToInt(), box.right.roundToInt(), box.bottom.roundToInt())
+        slotRect = box.roundToIntRect()
     }
 
     // An equal rect writes nothing, so a screen sliding in with both inside it recomposes nothing
@@ -368,8 +417,10 @@ private fun Media(vm: SiftViewModel, player: VideoPlayer, stage: Stage) {
                 pager.onOpen = {
                     stage.open = it
                     stage.closing = !it && stage.raised
+                    if (stage.closing) stage.startClose()
                     if (it) stage.controls = false
                 }
+                pager.onScrim = { stage.scrim = it }
                 player.attach(surface)
                 stage.view = this
                 stage.place()
@@ -424,13 +475,13 @@ fun PaleBarIcons() {
 }
 
 @Composable
-private fun Viewer(vm: SiftViewModel, player: VideoPlayer, stage: Stage, snackbar: SnackbarHostState, landscape: Boolean, modifier: Modifier) {
+private fun Viewer(vm: SiftViewModel, player: VideoPlayer, stage: Stage, modifier: Modifier) {
     val folder = vm.albumsLabel
 
     Column(modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Start))) {
         TopBar(vm, folder)
         Photo(
-            vm, player, stage, snackbar, folder, landscape,
+            vm, player, stage, folder,
             Modifier.weight(1f).fillMaxWidth().onGloballyPositioned {
                 stage.slot = it
                 stage.place()
@@ -439,18 +490,15 @@ private fun Viewer(vm: SiftViewModel, player: VideoPlayer, stage: Stage, snackba
     }
 }
 
-/** What lies over the photo. The photo itself is [Media], under all of this. */
+/** What lies over the photo, apart from [PillsOverlay]. The photo itself is [Media], under all of this. */
 @Composable
 private fun Photo(
     vm: SiftViewModel,
     player: VideoPlayer,
     stage: Stage,
-    snackbar: SnackbarHostState,
     folder: String,
-    landscape: Boolean,
     modifier: Modifier,
 ) {
-    val view = LocalView.current
     val gate = vm.gate
     val video = gate == Gate.None && vm.current?.video == true
     val dayFormat = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
@@ -514,7 +562,39 @@ private fun Photo(
                 }
             }
         }
+    }
+}
 
+/**
+ * The pills and the video bar's room at the bottom of the photo's slot, in a layer of their own. The photo draws over
+ * them while it is out, and they come up over it as soon as it starts back. Otherwise the photo lands on them and
+ * covers them until its glide ends
+ */
+@Composable
+private fun PillsOverlay(vm: SiftViewModel, player: VideoPlayer, stage: Stage, snackbar: SnackbarHostState, landscape: Boolean) {
+    val slot = stage.slotRect ?: return
+    val view = LocalView.current
+    val density = LocalDensity.current
+    val video = vm.gate == Gate.None && vm.current?.video == true
+    val lifted = stage.closing
+    Box(
+        Modifier
+            .zIndex(if (lifted) 1.5f else 0f)
+            .offset { IntOffset(slot.left, slot.top) }
+            .size(with(density) { slot.width.toDp() }, with(density) { slot.height.toDp() })
+            .graphicsLayer {
+                if (lifted) {
+                    alpha = stage.pillsAlpha()
+                    // Keeps the black below to the pills' own pixels
+                    compositingStrategy = CompositingStrategy.Offscreen
+                }
+            }
+            .drawWithContent {
+                drawContent()
+                val dim = if (lifted) stage.pillsDim() else 0f
+                if (dim > 0f) drawRect(Color.Black.copy(alpha = dim), blendMode = BlendMode.SrcAtop)
+            },
+    ) {
         Column(
             // Beside the folder panel nothing else keeps the pill and the bar off the navigation bar
             Modifier.align(Alignment.BottomCenter)
@@ -537,14 +617,14 @@ private fun Photo(
                     // The 48dp touch height would put 12dp more between rows
                     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
                         for (dest in assigned) {
-                            FolderPill(Store.labelFor(dest), vm.colorOf(dest)) {
+                            FolderPill(Store.labelFor(dest), vm.colorOf(dest), Modifier.onGloballyPositioned { stage.pills += it }) {
                                 if (vm.unassign(dest)) view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                             }
                         }
                     }
                 }
             } else {
-                FlashPill(vm, Modifier)
+                FlashPill(vm, Modifier.onGloballyPositioned { stage.pills += it })
             }
             if (video && !player.failed) {
                 // Only room for the bar. VideoBarOverlay draws it above the photo, which would cover it as it opens
