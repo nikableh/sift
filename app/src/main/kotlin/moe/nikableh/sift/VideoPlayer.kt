@@ -153,6 +153,15 @@ class VideoPlayer(private val ctx: Context) {
         player.clearMediaItems()
     }
 
+    /**
+     * Puts the timeline at the start while the player is closed. [close] leaves it where it was, so
+     * a bar that slides away keeps showing where the video stopped
+     */
+    fun resetTimeline() {
+        duration = 0L
+        position = 0L
+    }
+
     fun release() {
         close()
         exo?.release()

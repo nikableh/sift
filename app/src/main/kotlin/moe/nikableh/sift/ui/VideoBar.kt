@@ -48,6 +48,8 @@ fun VideoPlayback(player: VideoPlayer, path: String?, muted: Boolean, startDelay
     LaunchedEffect(path, starts) {
         player.close()
         if (path != null) {
+            // The bar is already up for this video during the wait, and would show where the last one stopped
+            player.resetTimeline()
             if (startDelayMs > 0) delay(startDelayMs)
             // The wait runs on while the app is in the background, where nothing must start playing.
             // Coming back counts [starts] up and gets here again
