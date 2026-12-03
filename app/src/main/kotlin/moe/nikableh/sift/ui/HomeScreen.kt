@@ -29,11 +29,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -208,8 +208,8 @@ private fun Home(vm: SiftViewModel, snackbar: SnackbarHostState) {
             ) {
                 val cards = Modifier.padding(horizontal = margin)
                 if (!vm.manageMedia) Box(cards) { MediaManagementCard(vm) }
-                AlbumHero(vm, cards)
-                Tiles(vm, cards, onAlbums = { albumsOpen = true }, onOrder = { orderOpen = true })
+                AlbumHero(vm, cards, onClick = { albumsOpen = true })
+                Tiles(vm, cards, onOrder = { orderOpen = true })
                 Spacer(Modifier.height(8.dp))
             }
         }
@@ -246,22 +246,28 @@ private fun UndoBatchAction(vm: SiftViewModel) {
 }
 
 /**
- * The albums as one coloured block: how much waits to be sorted, whose covers, and the way to add more.
+ * The albums as one coloured block: how much waits to be sorted and whose covers. It opens the albums sheet.
  * Below it everything else on Home is a tile, so this is the one place the albums' own colour shows
  */
 @Composable
-private fun AlbumHero(vm: SiftViewModel, modifier: Modifier) {
+private fun AlbumHero(vm: SiftViewModel, modifier: Modifier, onClick: () -> Unit) {
     if (vm.sources.isEmpty()) return
     val sources = vm.shownAlbums
     val single = sources.singleOrNull()
     val scheme = MaterialTheme.colorScheme
     val accent = if (isSystemInDarkTheme()) scheme.primary.copy(alpha = 0.18f) else Color.White.copy(alpha = 0.3f)
-    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, color = scheme.primaryContainer) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth().semantics { onClick(label = "Show albums", action = null) },
+        shape = MaterialTheme.shapes.extraLarge,
+        color = scheme.primaryContainer,
+    ) {
         Box {
-            // Decoration only. It fills the card's box without sizing it, and the card's shape crops it
-            Box(Modifier.matchParentSize()) {
+            // Decoration only. It fills the card's box without sizing it, and the card's shape crops it. Taller
+            // than the card, it would be centred on it and ride up past the covers, so it hangs from the corner
+            Box(Modifier.matchParentSize().wrapContentSize(Alignment.TopEnd, unbounded = true)) {
                 Box(
-                    Modifier.align(Alignment.TopEnd).offset(54.dp, (-46).dp).requiredSize(220.dp)
+                    Modifier.offset(54.dp, (-46).dp).size(220.dp)
                         .clip(MaterialShapes.Cookie9Sided.toShape()).background(accent),
                 )
             }
@@ -269,33 +275,17 @@ private fun AlbumHero(vm: SiftViewModel, modifier: Modifier) {
                 // Beside the covers the count only gets the rest of the row, so at large font sizes it goes under them
                 val beside = maxWidth - 140.dp >= 140.dp * LocalDensity.current.fontScale
                 val count = @Composable { modifier: Modifier -> HeroCount(vm, single, sources.size, modifier) }
-                Column {
-                    if (beside) {
-                        Row(verticalAlignment = Alignment.Top) {
-                            count(Modifier.weight(1f))
-                            Spacer(Modifier.width(12.dp))
-                            HeroCovers(vm, sources, single)
-                        }
-                    } else {
+                if (beside) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        count(Modifier.weight(1f))
+                        Spacer(Modifier.width(12.dp))
+                        HeroCovers(vm, sources, single)
+                    }
+                } else {
+                    Column {
                         HeroCovers(vm, sources, single)
                         Spacer(Modifier.height(16.dp))
                         count(Modifier)
-                    }
-                    Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        // The folder name is already above, so the middle of a long path is the part to lose
-                        Text(
-                            single ?: albumNames(sources),
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = if (single != null) TextOverflow.MiddleEllipsis else TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Button(onClick = { vm.pickAlbums() }, shapes = ButtonDefaults.shapes()) {
-                            Icon(painterResource(R.drawable.ic_add), null, Modifier.size(ButtonDefaults.IconSize))
-                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                            Text("Add albums")
-                        }
                     }
                 }
             }
@@ -370,12 +360,6 @@ private fun HeroCovers(vm: SiftViewModel, sources: List<String>, single: String?
     }
 }
 
-/** "Camera, Screenshots" while the names fit a line, otherwise the first two and how many follow. */
-private fun albumNames(sources: List<String>): String {
-    val names = sources.map { File(it).name }
-    return if (names.size <= 4) names.joinToString(", ") else "${names[0]}, ${names[1]}, and ${names.size - 2} more"
-}
-
 /** Square like a gallery thumbnail, or in the hero's shapes. The box is drawn before the read so rows keep their height */
 @Composable
 private fun Cover(file: File?, @DrawableRes placeholder: Int?, modifier: Modifier, shape: Shape) {
@@ -410,11 +394,11 @@ private fun tileColor(): Color =
 
 /** The albums, the destinations and the two read options, two by two. Rows grow together at large font sizes */
 @Composable
-private fun Tiles(vm: SiftViewModel, modifier: Modifier, onAlbums: () -> Unit, onOrder: () -> Unit) {
+private fun Tiles(vm: SiftViewModel, modifier: Modifier, onOrder: () -> Unit) {
     if (vm.sources.isEmpty()) return
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AlbumsTile(vm, Modifier.weight(1f).fillMaxHeight(), onAlbums)
+            AlbumsTile(vm, Modifier.weight(1f).fillMaxHeight())
             DestinationsTile(vm, Modifier.weight(1f).fillMaxHeight())
         }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -438,14 +422,15 @@ private fun TileContent(top: @Composable () -> Unit, title: String, subtitle: St
 
 private val TileHeight = 156.dp
 
+/** Opens the album picker, like the destinations tile opens Destinations. The hero holds the per-album sheet */
 @Composable
-private fun AlbumsTile(vm: SiftViewModel, modifier: Modifier, onClick: () -> Unit) {
+private fun AlbumsTile(vm: SiftViewModel, modifier: Modifier) {
     val sources = vm.shownAlbums
     val color = tileColor()
     val scheme = MaterialTheme.colorScheme
     Surface(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = TileHeight).semantics { onClick(label = "Show albums", action = null) },
+        onClick = { vm.pickAlbums() },
+        modifier = modifier.heightIn(min = TileHeight).semantics { onClick(label = "Change albums", action = null) },
         shape = MaterialTheme.shapes.extraLarge,
         color = color,
         contentColor = scheme.onSurface,
@@ -468,7 +453,8 @@ private fun AlbumsTile(vm: SiftViewModel, modifier: Modifier, onClick: () -> Uni
                 }
             },
             title = if (sources.size == 1) "1 album" else "${sources.size} albums",
-            subtitle = if (vm.sortedAlbums.isEmpty()) "Add or remove" else "${vm.sortedAlbums.size} sorted",
+            // The sorted count and its Clear live in the hero's sheet, not in the picker this opens
+            subtitle = "Add or remove",
             subtitleColor = scheme.onSurfaceVariant,
         )
     }
@@ -579,7 +565,7 @@ private val orders = listOf(
 
 /**
  * The order, in the plain tile colour. On Home a coloured tile means a switch that is on, and the order has no on
- * state. It opens a sheet, like the albums tile
+ * state. It opens a sheet, like the hero
  */
 @Composable
 private fun OrderTile(vm: SiftViewModel, modifier: Modifier, onClick: () -> Unit) {
@@ -642,7 +628,7 @@ private fun OrderSheet(vm: SiftViewModel, onDismiss: () -> Unit) {
 }
 
 /**
- * Each album with its count and a way to remove it, and the albums a Move emptied, opened from the albums tile.
+ * Each album with its count and a way to remove it, and the albums a Move emptied, opened from the hero.
  * Rows appear as the albums are read
  */
 @Composable

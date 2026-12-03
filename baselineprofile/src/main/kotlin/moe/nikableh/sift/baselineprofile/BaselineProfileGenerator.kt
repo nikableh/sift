@@ -75,9 +75,11 @@ class BaselineProfileGenerator {
     }
 
     private fun MacrobenchmarkScope.albums() {
-        // The tiles Home opens a sheet, the older Home expands Details in place
+        // On the tiles Home the albums tile opens the picker and the hero opens the albums sheet. The older Home
+        // expands Details in place
         if (click(By.text(Pattern.compile("Add or remove|\\d+ sorted")))) {
             back()
+            if (click(By.text(Pattern.compile("items? to sort|Nothing left to sort|Nothing to sort here")))) back()
         } else if (click(By.text("Details"))) {
             device.waitForIdle()
             click(By.text("Details"))
