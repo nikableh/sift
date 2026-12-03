@@ -11,14 +11,9 @@ import android.webkit.MimeTypeMap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.updateTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -41,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -81,6 +77,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -93,8 +90,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.painterResource
@@ -122,9 +121,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import androidx.core.content.FileProvider
@@ -198,7 +200,7 @@ fun SortScreen(vm: SiftViewModel, snackbar: SnackbarHostState, settled: Boolean)
                         }
                     }
                     // Over the open video, which draws over everything above
-                    OpenVideoBar(vm, player, stage, Modifier.align(Alignment.BottomCenter).zIndex(2f))
+                    VideoBarOverlay(vm, player, stage, Modifier.zIndex(2f))
                 }
             }
         }
@@ -310,15 +312,34 @@ private class Stage {
     /** Opening or open, and not yet on its way back. Unlike [raised] it turns false as the close starts */
     var open by mutableStateOf(false)
 
-    /** Whether the open video shows its bar. A tap on the video flips it */
-    var controls by mutableStateOf(true)
+    /** Whether the open video shows its bar. It opens without one, and a tap on the video flips it */
+    var controls by mutableStateOf(false)
+
+    /** On the way back after being open. A pinch also raises the photo before it opens, and only this tells the two apart */
+    var closing by mutableStateOf(false)
+
+    /** The room the video bar keeps under a photo that isn't open. */
+    var barRoom: LayoutCoordinates? = null
+
+    /** [barRoom] in the screen's coordinates, where [VideoBarOverlay] draws the bar. Null until both are laid out */
+    var barSlot by mutableStateOf<IntRect?>(null)
+
+    var barHeight by mutableIntStateOf(0)
 
     /** Straight to the view and not through state, which would show the photo in the wrong place for a frame. */
     fun place() {
         val screen = screen?.takeIf { it.isAttached } ?: return
+        placeBar()
         val slot = slot?.takeIf { it.isAttached } ?: return
         val box = screen.localBoundingBoxOf(slot, clipBounds = false)
         view?.setSlot(box.left.roundToInt(), box.top.roundToInt(), box.right.roundToInt(), box.bottom.roundToInt())
+    }
+
+    // An equal rect writes nothing, so a screen sliding in with both inside it recomposes nothing
+    fun placeBar() {
+        val screen = screen?.takeIf { it.isAttached } ?: return
+        val room = barRoom?.takeIf { it.isAttached } ?: return
+        barSlot = screen.localBoundingBoxOf(room, clipBounds = false).roundToIntRect()
     }
 }
 
@@ -340,10 +361,14 @@ private fun Media(vm: SiftViewModel, player: VideoPlayer, stage: Stage) {
                 pager.onZoomIn = { vm.loadSharper() }
                 // An open photo has no bar, so flipping it there changes nothing anyone sees
                 pager.onTap = { stage.controls = !stage.controls }
-                pager.onRaise = { stage.raised = it }
+                pager.onRaise = {
+                    stage.raised = it
+                    if (!it) stage.closing = false
+                }
                 pager.onOpen = {
                     stage.open = it
-                    if (it) stage.controls = true
+                    stage.closing = !it && stage.raised
+                    if (it) stage.controls = false
                 }
                 player.attach(surface)
                 stage.view = this
@@ -522,46 +547,84 @@ private fun Photo(
                 FlashPill(vm, Modifier)
             }
             if (video && !player.failed) {
-                // The open video has a bar of its own, and this one would show through its black as it comes in
-                val open = stage.open
-                val alpha by animateFloatAsState(if (open) 0f else 1f, MaterialTheme.motionScheme.fastEffectsSpec())
-                VideoBar(
-                    player,
-                    vm.videoMuted,
-                    vm::changeMuted,
-                    Modifier.padding(horizontal = 16.dp).widthIn(max = 480.dp).fillMaxWidth()
-                        .graphicsLayer { this.alpha = alpha }
-                        .then(if (open) Modifier.clearAndSetSemantics {} else Modifier),
+                // Only room for the bar. VideoBarOverlay draws it above the photo, which would cover it as it opens
+                val height = stage.barHeight.takeIf { it > 0 }?.let { with(LocalDensity.current) { it.toDp() } } ?: FloatingToolbarDefaults.ContainerSize
+                Spacer(
+                    Modifier.padding(horizontal = 16.dp).widthIn(max = 480.dp).fillMaxWidth().height(height)
+                        .onGloballyPositioned {
+                            stage.barRoom = it
+                            stage.placeBar()
+                        },
                 )
             }
         }
     }
 }
 
-/** The video bar over an open video, slid away and back by a tap on the video. */
+private enum class BarPlace { Under, Shown, Hidden }
+
+/**
+ * The one video bar, over everything so the open video never cuts it off. It slides between its room under the photo,
+ * the bottom of the screen over the open video, and below the screen once a tap hides it
+ */
 @Composable
-private fun OpenVideoBar(vm: SiftViewModel, player: VideoPlayer, stage: Stage, modifier: Modifier) {
+private fun VideoBarOverlay(vm: SiftViewModel, player: VideoPlayer, stage: Stage, modifier: Modifier) {
     val video = vm.gate == Gate.None && vm.current?.video == true && !player.failed
+    val slot = stage.barSlot
+    if (!video || slot == null) return
     val motion = MaterialTheme.motionScheme
-    // Reduced motion asks for a plain fade, never a slide
+    // Reduced motion puts the bar straight in its place
     val animationsOn = rememberAnimationsOn()
-    AnimatedVisibility(
-        visible = video && stage.open && stage.controls,
-        modifier = modifier,
-        enter = if (animationsOn) slideInVertically(motion.defaultSpatialSpec()) { it } else fadeIn(motion.fastEffectsSpec()),
-        exit = if (animationsOn) slideOutVertically(motion.fastSpatialSpec()) { it } else fadeOut(motion.fastEffectsSpec()),
-    ) {
+    val density = LocalDensity.current
+    val layoutDirection = LocalLayoutDirection.current
+    val insets = WindowInsets.safeDrawing
+    val place = when {
+        !stage.raised || stage.closing -> BarPlace.Under
+        stage.open && stage.controls -> BarPlace.Shown
+        else -> BarPlace.Hidden
+    }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val height = stage.barHeight.takeIf { it > 0 } ?: slot.height
+        val left = insets.getLeft(density, layoutDirection)
+        val right = insets.getRight(density, layoutDirection)
+        val openX = left + (constraints.maxWidth - left - right - slot.width) / 2
+        val openY = constraints.maxHeight - insets.getBottom(density) - with(density) { FloatingToolbarDefaults.ScreenOffset.roundToPx() } - height
+        val target = when (place) {
+            BarPlace.Under -> IntOffset(slot.left, slot.top)
+            BarPlace.Shown -> IntOffset(openX, openY)
+            // Clear of the screen with its shadow
+            BarPlace.Hidden -> IntOffset(openX, constraints.maxHeight + with(density) { 8.dp.roundToPx() })
+        }
+        val offset = remember { Animatable(target, IntOffset.VectorConverter) }
+        var settledPlace by remember { mutableStateOf(place) }
+        LaunchedEffect(place, target) {
+            val moving = place != settledPlace || offset.value != offset.targetValue
+            settledPlace = place
+            // A new layout with the bar where it was, such as turning the phone, puts it in its new spot at once
+            when {
+                !moving || !animationsOn -> offset.snapTo(target)
+                // Out of the way quicker than it comes back
+                place == BarPlace.Hidden -> offset.animateTo(target, motion.fastSpatialSpec())
+                else -> offset.animateTo(target, motion.defaultSpatialSpec())
+            }
+        }
+        // Off the screen once it gets there. Until the slide starts, the target is still the place it leaves
+        if (place == BarPlace.Hidden && !offset.isRunning && offset.targetValue == target) return@BoxWithConstraints
         VideoBar(
             player,
             vm.videoMuted,
             vm::changeMuted,
-            // The insets and the offset count toward the height it slides by, so it leaves the screen entirely
-            Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
-                .padding(start = 16.dp, end = 16.dp, bottom = FloatingToolbarDefaults.ScreenOffset)
-                .widthIn(max = 480.dp)
-                .fillMaxWidth()
-                // The toolbar takes no touches between its buttons, and one there would reach the video and hide the bar
-                .pointerInput(Unit) {},
+            Modifier.offset { offset.value }
+                .width(with(density) { slot.width.toDp() })
+                .onSizeChanged { stage.barHeight = it.height }
+                .then(
+                    when (place) {
+                        BarPlace.Under -> Modifier
+                        // The toolbar takes no touches between its buttons, and one there would reach the video and hide the bar
+                        BarPlace.Shown -> Modifier.pointerInput(Unit) {}
+                        BarPlace.Hidden -> Modifier.clearAndSetSemantics {}
+                    },
+                ),
         )
     }
 }
