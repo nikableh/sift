@@ -151,7 +151,7 @@ class ZoomImageView(ctx: Context) : View(ctx) {
     private var zoomReported = false
     private val slot = RectF()
 
-    /** The room the image is fitted to. It grows from the slot to the whole view with [spread]. */
+    /** The room the image is centred in. It grows from the slot to the whole view with [spread]. */
     private val frame = RectF()
 
     /** Where the current page was drawn last, as [onPlace] reported it. */
@@ -440,12 +440,26 @@ class ZoomImageView(ctx: Context) : View(ctx) {
         return null
     }
 
-    /** Fits the image to [frame]. In a [gallery] it fills the frame instead as far as [crop] says */
+    /**
+     * Fits the image to the slot, or to the whole view once spread, and runs straight from one to the
+     * other in between so every edge moves in a line. Fitted to [frame] itself, a tall image would
+     * grow until it met the screen's sides and then turn back and slide. In a [gallery] it fills
+     * instead as far as [crop] says
+     */
     private fun fitScale(b: Bitmap): Float {
-        val fit = min(frame.width() / b.width, frame.height() / b.height)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val fit = spreadScale(min(slot.width() / b.width, slot.height() / b.height), min(w / b.width, h / b.height))
         if (!gallery || crop == 0f) return fit
-        val fill = max(frame.width() / b.width, frame.height() / b.height)
+        val fill = spreadScale(max(slot.width() / b.width, slot.height() / b.height), max(w / b.width, h / b.height))
         return fit + (fill - fit) * crop
+    }
+
+    // Exact at the ends, so the open image's scale never depends on the slot it came from
+    private fun spreadScale(inSlot: Float, spreadOut: Float) = when (spread) {
+        0f -> inSlot
+        1f -> spreadOut
+        else -> inSlot + (spreadOut - inSlot) * spread
     }
 
     /** Works out how far the pan may go at [zoom]. The image covers the view where it can, and sits in the middle where it can't */
