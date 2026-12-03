@@ -186,11 +186,11 @@ private fun AccessLayout(
         AccessContent(icon, title, body, content)
         // About and Licenses work without photo access, so the gate on Home keeps a way to them
         if (onAbout != null) {
-            IconButton(
-                onClick = onAbout,
-                shapes = IconButtonDefaults.shapes(),
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp),
-            ) { Icon(painterResource(R.drawable.ic_info), "About") }
+            Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp)) {
+                BarTooltip("About") {
+                    IconButton(onClick = onAbout, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_info), "About") }
+                }
+            }
         }
     }
 }

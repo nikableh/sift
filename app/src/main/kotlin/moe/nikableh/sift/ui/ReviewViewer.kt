@@ -371,7 +371,9 @@ private fun Details(vm: SiftViewModel, row: Selection, at: Int, count: Int, onCl
                 .padding(start = 4.dp, end = 16.dp, top = 4.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            IconButton(onClick = onClose, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_arrow_back), "Close") }
+            BarTooltip("Close") {
+                IconButton(onClick = onClose, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_arrow_back), "Close") }
+            }
             Column(
                 Modifier.weight(1f).padding(start = 4.dp, top = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),

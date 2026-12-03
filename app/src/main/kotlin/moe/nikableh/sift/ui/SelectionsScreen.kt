@@ -184,18 +184,24 @@ fun SelectionsScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
                     windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
                     title = { Text("Selections", Modifier.semantics { heading() }) },
                     navigationIcon = {
-                        IconButton(onClick = { vm.back() }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
+                        BarTooltip("Back") {
+                            IconButton(onClick = { vm.back() }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
+                        }
                     },
                     actions = {
                         if (groups.isNotEmpty()) {
-                            IconButton(onClick = { vm.dialog = Dialog.ConfirmClear }, enabled = ready, shapes = IconButtonDefaults.shapes()) {
-                                Icon(painterResource(R.drawable.ic_clear_all), "Clear selections")
+                            BarTooltip("Clear selections") {
+                                IconButton(onClick = { vm.dialog = Dialog.ConfirmClear }, enabled = ready, shapes = IconButtonDefaults.shapes()) {
+                                    Icon(painterResource(R.drawable.ic_clear_all), "Clear selections")
+                                }
                             }
-                            IconButton(onClick = {
-                                collapsed = if (allCollapsed) emptySet() else groups.mapTo(HashSet()) { it.dest }
-                            }, shapes = IconButtonDefaults.shapes()) {
-                                if (allCollapsed) Icon(painterResource(R.drawable.ic_unfold_more), "Expand all")
-                                else Icon(painterResource(R.drawable.ic_unfold_less), "Collapse all")
+                            val fold = if (allCollapsed) "Expand all" else "Collapse all"
+                            BarTooltip(fold) {
+                                IconButton(onClick = {
+                                    collapsed = if (allCollapsed) emptySet() else groups.mapTo(HashSet()) { it.dest }
+                                }, shapes = IconButtonDefaults.shapes()) {
+                                    Icon(painterResource(if (allCollapsed) R.drawable.ic_unfold_more else R.drawable.ic_unfold_less), fold)
+                                }
                             }
                         }
                     },
@@ -317,7 +323,9 @@ private fun SelectingBar(count: Int, enabled: Boolean, onDone: () -> Unit, onCha
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         title = { Text("${count.grouped()} selected", Modifier.semantics { heading() }) },
         navigationIcon = {
-            IconButton(onClick = onDone, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_close), "Done selecting") }
+            BarTooltip("Done selecting") {
+                IconButton(onClick = onDone, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_close), "Done selecting") }
+            }
         },
         actions = {
             FilledTonalButton(
@@ -330,8 +338,10 @@ private fun SelectingBar(count: Int, enabled: Boolean, onDone: () -> Unit, onCha
                 Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                 Text("Change folder")
             }
-            IconButton(onClick = onRemove, enabled = enabled, shapes = IconButtonDefaults.shapes()) {
-                Icon(painterResource(R.drawable.ic_clear_all), "Remove from selections")
+            BarTooltip("Remove from selections") {
+                IconButton(onClick = onRemove, enabled = enabled, shapes = IconButtonDefaults.shapes()) {
+                    Icon(painterResource(R.drawable.ic_clear_all), "Remove from selections")
+                }
             }
         },
     )

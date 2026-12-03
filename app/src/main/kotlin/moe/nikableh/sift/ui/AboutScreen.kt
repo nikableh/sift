@@ -265,7 +265,9 @@ private fun BackBar(title: String, vm: SiftViewModel, scroll: TopAppBarScrollBeh
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         title = { Text(title, Modifier.semantics { heading() }) },
         navigationIcon = {
-            IconButton(onClick = { vm.back() }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
+            BarTooltip("Back") {
+                IconButton(onClick = { vm.back() }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
+            }
         },
     )
 }

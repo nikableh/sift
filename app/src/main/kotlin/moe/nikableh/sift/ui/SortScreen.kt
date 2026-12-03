@@ -700,8 +700,10 @@ private fun TopBar(vm: SiftViewModel, folder: String) {
         }
         // Not tied to idle, because the system Back it mirrors works during a move too
         val back = @Composable {
-            IconButton(onClick = { vm.back() }, shapes = IconButtonDefaults.shapes()) {
-                Icon(painterResource(R.drawable.ic_arrow_back), "Back")
+            BarTooltip("Back") {
+                IconButton(onClick = { vm.back() }, shapes = IconButtonDefaults.shapes()) {
+                    Icon(painterResource(R.drawable.ic_arrow_back), "Back")
+                }
             }
         }
         val title = if (photo == null) folder else vm.titleOf(photo)

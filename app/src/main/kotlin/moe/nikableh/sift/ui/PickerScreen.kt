@@ -125,8 +125,10 @@ fun PickerScreen(vm: SiftViewModel, forSource: Boolean, snackbar: SnackbarHostSt
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = { if (browsing) vm.browseUp() else vm.leavePicker() }, shapes = IconButtonDefaults.shapes()) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), "Back")
+                    BarTooltip("Back") {
+                        IconButton(onClick = { if (browsing) vm.browseUp() else vm.leavePicker() }, shapes = IconButtonDefaults.shapes()) {
+                            Icon(painterResource(R.drawable.ic_arrow_back), "Back")
+                        }
                     }
                 },
             )

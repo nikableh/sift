@@ -118,6 +118,17 @@ fun PathText(path: String) {
     }
 }
 
+/** Names an icon-only button in an app bar on a long press. M3 puts it below the button there, not above */
+@Composable
+fun BarTooltip(label: String, content: @Composable () -> Unit) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState(),
+        content = content,
+    )
+}
+
 /** A label for a button that can grow taller. It keeps its type role and wraps to a second line before it gets cut */
 @Composable
 fun ButtonLabel(text: String, style: TextStyle = LocalTextStyle.current) {

@@ -113,7 +113,9 @@ fun SetupScreen(vm: SiftViewModel, snackbar: SnackbarHostState) {
             TopAppBar(
                 title = { Text("Destinations", Modifier.semantics { heading() }) },
                 navigationIcon = {
-                    IconButton(onClick = { vm.back() }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
+                    BarTooltip("Back") {
+                        IconButton(onClick = { vm.back() }, shapes = IconButtonDefaults.shapes()) { Icon(painterResource(R.drawable.ic_arrow_back), "Back") }
+                    }
                 },
                 scrollBehavior = scroll,
             )

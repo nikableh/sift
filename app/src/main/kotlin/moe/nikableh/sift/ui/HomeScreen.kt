@@ -52,7 +52,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedListItem
@@ -63,13 +62,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberBottomSheetState
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -173,11 +168,13 @@ private fun Home(vm: SiftViewModel, snackbar: SnackbarHostState) {
             }
         }
         val about = @Composable {
-            IconButton(
-                onClick = { vm.open(Screen.About) },
-                shapes = IconButtonDefaults.shapes(),
-                colors = IconButtonDefaults.iconButtonVibrantColors(),
-            ) { Icon(painterResource(R.drawable.ic_info), "About") }
+            BarTooltip("About") {
+                IconButton(
+                    onClick = { vm.open(Screen.About) },
+                    shapes = IconButtonDefaults.shapes(),
+                    colors = IconButtonDefaults.iconButtonVibrantColors(),
+                ) { Icon(painterResource(R.drawable.ic_info), "About") }
+            }
         }
         Scaffold(
             modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -226,11 +223,7 @@ private fun Home(vm: SiftViewModel, snackbar: SnackbarHostState) {
 private fun UndoBatchAction(vm: SiftViewModel) {
     val batch = vm.lastBatchInfo ?: return
     val label = "Undo last batch"
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
-        tooltip = { PlainTooltip { Text(label) } },
-        state = rememberTooltipState(),
-    ) {
+    BarTooltip(label) {
         IconButton(
             onClick = { if (!vm.preparing) vm.dialog = Dialog.ConfirmUndoBatch(batch) },
             shapes = IconButtonDefaults.shapes(),
